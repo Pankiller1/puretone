@@ -698,6 +698,11 @@ export const tauriSystemBridge = {
   setWindowTheme(dark: boolean): Promise<void> {
     return tauriInvoke<void>('echo_sys_set_theme', { dark });
   },
+  setKeepScreenOn(enabled: boolean): Promise<{ enabled: boolean }> {
+    return tauriInvoke<boolean>('echo_sys_set_keep_screen_on', { enabled }).then((active) => ({
+      enabled: Boolean(active),
+    }));
+  },
   setCloseToTray(enabled: boolean): Promise<void> {
     return tauriInvoke<void>('echo_sys_set_close_to_tray', { enabled });
   },

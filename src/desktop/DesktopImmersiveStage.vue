@@ -26,6 +26,7 @@ import KrcLyricsView from '@/components/KrcLyricsView.vue';
 import LyricAppearancePopover from '@/components/LyricAppearancePopover.vue';
 import DesktopAudioFxPopover from './components/DesktopAudioFxPopover.vue';
 import DesktopSpectrumVisualizer from './components/DesktopSpectrumVisualizer.vue';
+import DesktopCoverRailStage from './DesktopCoverRailStage.vue';
 import { isMacDesktopRuntime } from '@/platform/runtime';
 import { useDesktopStore, type DesktopImmersiveMode } from './desktopState';
 
@@ -178,6 +179,7 @@ const stageModes = computed<Array<{ id: DesktopImmersiveMode; label: string }>>(
   { id: 'studio', label: t('desktop.stage.modeStudio') },
   { id: 'centered', label: t('desktop.stage.modeCentered') },
   { id: 'vinyl', label: '黑胶舞台' },
+  { id: 'covers', label: t('desktop.stage.modeCovers') },
 ]);
 
 const currentTrackOffsetKey = computed(() => {
@@ -1060,7 +1062,7 @@ function onScrubCancel() {
 
         <!-- Mode 3: Centered Pure Lyrics (Apple Music / Poetry Stage) -->
         <div
-          v-else
+          v-else-if="desktop.immersiveMode === 'centered'"
           class="w-full max-w-[940px] h-full px-8 pb-6 flex flex-col"
         >
           <div class="flex items-center justify-center gap-4 mb-3 shrink-0">
@@ -1156,6 +1158,16 @@ function onScrubCancel() {
             </div>
             <span class="text-[11px] tabular-nums text-white/65 shrink-0">{{ formatTime(durationMs) }}</span>
           </div>
+        </div>
+
+        <!-- Mode 4: Horizontal Subtle-3D Cover Gallery (Swipe to pick from current queue) -->
+        <div
+          v-else
+          class="w-full h-full min-h-0"
+        >
+          <DesktopCoverRailStage
+            :active="desktop.immersiveOpen && desktop.immersiveMode === 'covers'"
+          />
         </div>
       </div>
     </div>

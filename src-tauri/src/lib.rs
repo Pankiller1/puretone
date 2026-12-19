@@ -31,6 +31,103 @@ use local_media::{sanitize_file_name, DownloadState};
 use storage::StorageState;
 use updater::UpdaterState;
 
+#[cfg(target_os = "macos")]
+mod macos_power {
+    use std::ffi::{c_char, c_void};
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    type CFAllocatorRef = *const c_void;
+    type CFStringRef = *const c_void;
+    type IOReturn = i32;
+    type IOPMAssertionID = u32;
+    type IOPMAssertionLevel = u32;
+
+    const K_CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
+    const K_IOPM_ASSERTION_LEVEL_ON: u32 = 255;
+    const K_IOPM_ASSERTION_TYPE_NO_DISPLAY_SLEEP: &[u8] = b"NoDisplaySleepAssertion\0";
+    const KEEP_AWAKE_ASSERTION_NAME: &[u8] = b"MELUNE Immersive Stage Keep Awake\0";
+
+    static ACTIVE_ASSERTION_ID: AtomicU32 = AtomicU32::new(0);
+
+    #[link(name = "CoreFoundation", kind = "framework")]
+    extern "C" {
+        fn CFStringCreateWithCString(
+            alloc: CFAllocatorRef,
+            c_str: *const c_char,
+            encoding: u32,
+        ) -> CFStringRef;
+        fn CFRelease(cf: *const c_void);
+    }
+
+    #[link(name = "IOKit", kind = "framework")]
+    extern "C" {
+        fn IOPMAssertionCreateWithName(
+            assertion_type: CFStringRef,
+            assertion_level: IOPMAssertionLevel,
+            assertion_name: CFStringRef,
+            assertion_id: *mut IOPMAssertionID,
+        ) -> IOReturn;
+        fn IOPMAssertionRelease(assertion_id: IOPMAssertionID) -> IOReturn;
+    }
+
+    /// Acquire or release a macOS IOKit NoDisplaySleep assertion.
+    /// Idempotent and safe to call repeatedly from the UI watcher.
+    pub fn set_keep_screen_on(enabled: bool) -> bool {
+        if !enabled {
+            release();
+            return false;
+        }
+        if ACTIVE_ASSERTION_ID.load(Ordering::SeqCst) != 0 {
+            return true;
+        }
+        unsafe {
+            let assertion_type = CFStringCreateWithCString(
+                std::ptr::null(),
+                K_IOPM_ASSERTION_TYPE_NO_DISPLAY_SLEEP.as_ptr().cast::<c_char>(),
+                K_CF_STRING_ENCODING_UTF8,
+            );
+            let assertion_name = CFStringCreateWithCString(
+                std::ptr::null(),
+                KEEP_AWAKE_ASSERTION_NAME.as_ptr().cast::<c_char>(),
+                K_CF_STRING_ENCODING_UTF8,
+            );
+            if assertion_type.is_null() || assertion_name.is_null() {
+                if !assertion_type.is_null() {
+                    CFRelease(assertion_type);
+                }
+                if !assertion_name.is_null() {
+                    CFRelease(assertion_name);
+                }
+                return false;
+            }
+            let mut assertion_id: IOPMAssertionID = 0;
+            let status = IOPMAssertionCreateWithName(
+                assertion_type,
+                K_IOPM_ASSERTION_LEVEL_ON,
+                assertion_name,
+                &mut assertion_id,
+            );
+            CFRelease(assertion_type);
+            CFRelease(assertion_name);
+            if status == 0 && assertion_id != 0 {
+                ACTIVE_ASSERTION_ID.store(assertion_id, Ordering::SeqCst);
+                true
+            } else {
+                false
+            }
+        }
+    }
+
+    pub fn release() {
+        let assertion_id = ACTIVE_ASSERTION_ID.swap(0, Ordering::SeqCst);
+        if assertion_id != 0 {
+            unsafe {
+                let _ = IOPMAssertionRelease(assertion_id);
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppLaunchFlags {
@@ -332,6 +429,8 @@ fn save_persisted_lyrics_geometry(app: &AppHandle, win: &tauri::WebviewWindow, f
 }
 
 pub(crate) fn exit_app_cleanly(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    macos_power::release();
     if let Some(main_win) = app.get_webview_window("main") {
         save_persisted_mini_geometry(app, &main_win, true);
     }
@@ -1029,6 +1128,19 @@ async fn echo_sys_desktop_lyrics_sync(app: AppHandle, payload: serde_json::Value
         if win.is_visible().unwrap_or(false) {
             let _ = win.emit("echo-desktop-lyrics://sync", payload);
         }
+    }
+}
+
+#[tauri::command]
+fn echo_sys_set_keep_screen_on(enabled: bool) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        macos_power::set_keep_screen_on(enabled)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = enabled;
+        false
     }
 }
 
@@ -1885,6 +1997,7 @@ pub fn run() {
             echo_sys_get_tray_state,
             echo_sys_hide_tray_menu,
             echo_sys_tray_action,
+            echo_sys_set_keep_screen_on,
             echo_sys_set_theme,
             echo_sys_set_close_to_tray,
             echo_sys_set_menubar_lyrics_enabled,

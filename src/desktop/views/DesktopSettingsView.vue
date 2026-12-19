@@ -975,6 +975,24 @@ function bandHeightPct(db: number): number {
                   </button>
                 </div>
 
+                <div v-if="isMacDesktopRuntime()" class="dt-settings-row" data-settings-immersive-keep-awake-row>
+                  <div>
+                    <div class="text-[13.5px] font-medium text-[var(--text-primary)]">{{ t('desktop.settings.immersiveKeepAwake') }}</div>
+                    <div class="text-[11.5px] text-[var(--text-secondary)] mt-0.5">{{ t('desktop.settings.immersiveKeepAwakeDesc') }}</div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    :aria-checked="settings.desktopImmersiveKeepScreenOn"
+                    class="dt-switch"
+                    :class="settings.desktopImmersiveKeepScreenOn ? 'is-on' : ''"
+                    data-settings-immersive-keep-awake-toggle
+                    @click="settings.desktopImmersiveKeepScreenOn = !settings.desktopImmersiveKeepScreenOn"
+                  >
+                    <span class="dt-switch-thumb" />
+                  </button>
+                </div>
+
                 <div class="dt-settings-row">
                   <div>
                     <div class="text-[13.5px] font-medium text-[var(--text-primary)]">液态玻璃材质强度</div>

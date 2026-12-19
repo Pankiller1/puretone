@@ -1,6 +1,7 @@
 import type { PlaylistSortMode, Song } from '@/types/music';
 import { echoSystem } from '@/native/echoSystem';
 import { cleanSongTitleAndArtist } from '@/services/kugou/kugouEngine';
+import { compareArtistNames } from '@/utils/artistSort';
 
 export interface PlaylistSnapshot {
   key: string;
@@ -98,7 +99,9 @@ export function sortPlaylistSongs(songs: Song[], mode: PlaylistSortMode): Song[]
   }
   if (mode === 'artist') {
     return [...songs].sort(
-      (a, b) => a.artist.localeCompare(b.artist, 'zh-Hans-CN') || a.title.localeCompare(b.title, 'zh-Hans-CN'),
+      (a, b) =>
+        compareArtistNames(a.artist, b.artist) ||
+        a.title.localeCompare(b.title, 'zh-Hans-CN'),
     );
   }
 

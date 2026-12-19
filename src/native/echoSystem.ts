@@ -553,6 +553,10 @@ export const echoSystem = {
 
   async setKeepScreenOn(enabled: boolean): Promise<{ enabled: boolean }> {
     const flag = Boolean(enabled);
+    if (isDesktopRuntime()) {
+      const res = await tauriSystemBridge.setKeepScreenOn(flag).catch(() => ({ enabled: false }));
+      return { enabled: Boolean(res?.enabled) };
+    }
     if (Capacitor.isNativePlatform()) {
       const res = await EchoSystemNative.setKeepScreenOn({ enabled: flag }).catch(() => ({ enabled: false }));
       return { enabled: Boolean(res?.enabled) };

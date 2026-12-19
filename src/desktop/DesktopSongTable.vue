@@ -20,6 +20,7 @@ import iconChecks from '@iconify/icons-tabler/checks';
 import iconTrash from '@iconify/icons-tabler/trash';
 import iconDevices from '@iconify/icons-tabler/devices';
 import type { PlaylistActionContext, Song } from '@/types/music';
+import { compareArtistNames } from '@/utils/artistSort';
 import { openAlbumFromSong, openArtistProfileFromSong } from '@/services/playback/artistNavigation';
 import { useConnectStore } from '@/services/sync/meluneConnectService';
 import { usePlayerStore } from '@/stores/player';
@@ -162,6 +163,9 @@ const displayedRows = computed(() => {
     }
     const av = String(a.song[col] || '');
     const bv = String(b.song[col] || '');
+    if (col === 'artist') {
+      return compareArtistNames(av, bv) * mul;
+    }
     return av.localeCompare(bv, undefined, { numeric: true, sensitivity: 'base' }) * mul;
   });
 });

@@ -3,6 +3,23 @@ import { computed, ref } from 'vue';
 import type { Song } from '@/types/music';
 import { echoSystem } from '@/native/echoSystem';
 import { formatLocalDate } from '@/utils/date';
+import {
+  MONTHLY_HISTORY_MONTHS,
+  MONTHLY_TOP_ARTISTS,
+  MONTHLY_TOP_SONGS,
+  SYNC_MONTHLY_HISTORY_MONTHS,
+  SYNC_MONTHLY_TOP_ARTISTS,
+  SYNC_MONTHLY_TOP_SONGS,
+  aggregateMonthlyMaps,
+  backfillMonthlyFromLegacy,
+  createEmptyMonthlyBucket,
+  mergeMonthlyMapMax,
+  pruneMonthlyBuckets,
+  trimMonthlyForSync,
+  type MonthlyListeningBucket,
+} from '@/utils/monthlyReport';
+
+export type { MonthlyListeningBucket } from '@/utils/monthlyReport';
 
 const STATS_KEY_V1 = 'stats.listening.v1';
 const STATS_KEY_V2 = 'stats.listening.v2';
@@ -25,6 +42,7 @@ export interface OwnListeningStatsBucket {
   totalSeconds: number;
   totalPlays: number;
   daily: Record<string, StatBucket>;
+  monthly?: Record<string, MonthlyListeningBucket>;
   songs: Record<string, SongPlayStat>;
   artists: Record<string, number>;
 }
@@ -35,6 +53,7 @@ export interface PeerListeningShard {
   totalSeconds: number;
   totalPlays: number;
   daily: Record<string, StatBucket>;
+  monthly?: Record<string, MonthlyListeningBucket>;
   songs: Record<string, SongPlayStat>;
   updatedAt: number;
 }
@@ -47,6 +66,7 @@ export interface PersistedListeningStatsV2 {
   totalSeconds: number;
   totalPlays: number;
   daily: Record<string, StatBucket>;
+  monthly?: Record<string, MonthlyListeningBucket>;
   hourlyDate: string;
   hourly: StatBucket[];
   songs: Record<string, SongPlayStat>;
@@ -227,6 +247,7 @@ export const useStatsStore = defineStore('stats', () => {
   const totalSeconds = ref(0);
   const totalPlays = ref(0);
   const daily = ref<Record<string, StatBucket>>({});
+  const monthly = ref<Record<string, MonthlyListeningBucket>>({});
   const hourlyDate = ref(formatLocalDate());
   const hourly = ref<StatBucket[]>(createEmptyHourlyBuckets());
   const songs = ref<Record<string, SongPlayStat>>({});
@@ -238,13 +259,106 @@ export const useStatsStore = defineStore('stats', () => {
   const ownTotalSeconds = ref(0);
   const ownTotalPlays = ref(0);
   const ownDaily = ref<Record<string, StatBucket>>({});
+  const ownMonthly = ref<Record<string, MonthlyListeningBucket>>({});
   const ownSongs = ref<Record<string, SongPlayStat>>({});
   const ownArtists = ref<Record<string, number>>({});
   const peerShards = ref<Record<string, PeerListeningShard>>({});
 
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
-  function recomputeAggregatedFromShards() {
+  function bumpMonthlyDeltaMap(
+    map: Record<string, MonthlyListeningBucket>,
+    monthKey: string,
+    dateKey: string,
+    hour: number,
+    deltaSec: number,
+  ): Record<string, MonthlyListeningBucket> {
+    const prev = map[monthKey] || createEmptyMonthlyBucket();
+    const prevDay = prev.days[dateKey] || { seconds: 0, plays: 0 };
+    const nextHours = prev.hours.slice();
+    const prevHour = nextHours[hour] || { seconds: 0, plays: 0 };
+    nextHours[hour] = { seconds: prevHour.seconds + deltaSec, plays: prevHour.plays };
+    return {
+      ...map,
+      [monthKey]: {
+        ...prev,
+        seconds: prev.seconds + deltaSec,
+        days: {
+          ...prev.days,
+          [dateKey]: { seconds: prevDay.seconds + deltaSec, plays: prevDay.plays },
+        },
+        hours: nextHours,
+      },
+    };
+  }
+
+  function bumpMonthlyPlayMap(
+    map: Record<string, MonthlyListeningBucket>,
+    monthKey: string,
+    dateKey: string,
+    hour: number,
+    song: Song,
+    key: string,
+  ): Record<string, MonthlyListeningBucket> {
+    const prev = map[monthKey] || createEmptyMonthlyBucket();
+    const prevDay = prev.days[dateKey] || { seconds: 0, plays: 0 };
+    const nextHours = prev.hours.slice();
+    const prevHour = nextHours[hour] || { seconds: 0, plays: 0 };
+    nextHours[hour] = { seconds: prevHour.seconds, plays: prevHour.plays + 1 };
+    const prevSong = prev.songs[key];
+    const nextSongs = {
+      ...prev.songs,
+      [key]: {
+        key,
+        title: song.title,
+        artist: song.artist,
+        // Monthly archives stay compact; report UI enriches covers from the all-time map.
+        coverUrl: prevSong?.coverUrl || '',
+        count: (prevSong?.count || 0) + 1,
+        lastPlayedAt: Date.now(),
+      },
+    };
+    const primaryArtist = String(song.artist || '').split(/[/、&,，]/)[0]?.trim();
+    const nextArtists = { ...prev.artists };
+    if (primaryArtist && primaryArtist !== '未知歌手') {
+      nextArtists[primaryArtist] = (nextArtists[primaryArtist] || 0) + 1;
+    }
+    return {
+      ...map,
+      [monthKey]: {
+        ...prev,
+        plays: prev.plays + 1,
+        days: {
+          ...prev.days,
+          [dateKey]: { seconds: prevDay.seconds, plays: prevDay.plays + 1 },
+        },
+        hours: nextHours,
+        songs: nextSongs,
+        artists: nextArtists,
+      },
+    };
+  }
+
+  function sanitizePeerShards(rawPeers: unknown): Record<string, PeerListeningShard> {
+    if (!rawPeers || typeof rawPeers !== 'object') return {};
+    const out: Record<string, PeerListeningShard> = {};
+    for (const [id, rawShard] of Object.entries(rawPeers as Record<string, unknown>)) {
+      if (!rawShard || typeof rawShard !== 'object') continue;
+      const shard = { ...(rawShard as PeerListeningShard) };
+      if (shard.monthly && typeof shard.monthly === 'object') {
+        shard.monthly = pruneMonthlyBuckets(shard.monthly, {
+          maxMonths: SYNC_MONTHLY_HISTORY_MONTHS,
+          maxSongs: SYNC_MONTHLY_TOP_SONGS,
+          maxArtists: SYNC_MONTHLY_TOP_ARTISTS,
+          stripSongCovers: true,
+        });
+      }
+      out[id] = shard;
+    }
+    return out;
+  }
+
+  function recomputeAggregatedFromShards(options: { recomputeMonthly?: boolean } = {}) {
     const today = formatLocalDate();
     let sumTotalSec = Math.max(0, Number(ownTotalSeconds.value) || 0);
     let sumTotalPlays = Math.max(0, Number(ownTotalPlays.value) || 0);
@@ -310,6 +424,20 @@ export const useStatsStore = defineStore('stats', () => {
     totalPlays.value = Math.max(todayPlays.value, sumTotalPlays);
     songs.value = mergedSongs;
     artists.value = mergedArtists;
+
+    if (options.recomputeMonthly !== false) {
+      const monthlyMaps: unknown[] = [ownMonthly.value];
+      for (const shard of Object.values(peerShards.value || {})) {
+        if (shard?.monthly && typeof shard.monthly === 'object') {
+          monthlyMaps.push(shard.monthly);
+        }
+      }
+      monthly.value = aggregateMonthlyMaps(monthlyMaps, {
+        maxMonths: MONTHLY_HISTORY_MONTHS,
+        maxSongs: MONTHLY_TOP_SONGS,
+        maxArtists: MONTHLY_TOP_ARTISTS,
+      });
+    }
   }
 
   function ensureTodayFresh() {
@@ -343,6 +471,7 @@ export const useStatsStore = defineStore('stats', () => {
       totalSeconds: Math.max(0, Number(ownTotalSeconds.value) || 0),
       totalPlays: Math.max(0, Number(ownTotalPlays.value) || 0),
       daily: pruneDailyBuckets({ ...ownDaily.value }, 35),
+      monthly: trimMonthlyForSync(ownMonthly.value),
       songs: trimSongMap(ownSongs.value, 120),
       updatedAt: Date.now(),
     };
@@ -382,12 +511,19 @@ export const useStatsStore = defineStore('stats', () => {
           };
         }
       }
+      const mergedMonthly = mergeMonthlyMapMax(prev?.monthly || {}, shard.monthly || {}, {
+        maxMonths: SYNC_MONTHLY_HISTORY_MONTHS,
+        maxSongs: SYNC_MONTHLY_TOP_SONGS,
+        maxArtists: SYNC_MONTHLY_TOP_ARTISTS,
+        stripSongCovers: true,
+      });
       nextPeers[devId] = {
         deviceId: devId,
         platform: shard.platform || prev?.platform || 'unknown',
         totalSeconds: Math.max(prev?.totalSeconds || 0, Math.max(0, Number(shard.totalSeconds) || 0)),
         totalPlays: Math.max(prev?.totalPlays || 0, Math.max(0, Number(shard.totalPlays) || 0)),
         daily: pruneDailyBuckets(nextDaily, 35),
+        monthly: mergedMonthly,
         songs: trimSongMap(nextSongs, 120),
         updatedAt: Math.max(prev?.updatedAt || 0, Number(shard.updatedAt) || Date.now()),
       };
@@ -408,6 +544,11 @@ export const useStatsStore = defineStore('stats', () => {
       totalSeconds: totalSeconds.value,
       totalPlays: totalPlays.value,
       daily: pruneDailyBuckets({ ...daily.value }, 35),
+      monthly: pruneMonthlyBuckets(monthly.value, {
+        maxMonths: MONTHLY_HISTORY_MONTHS,
+        maxSongs: MONTHLY_TOP_SONGS,
+        maxArtists: MONTHLY_TOP_ARTISTS,
+      }),
       hourlyDate: hourlyDate.value,
       hourly: normalizeHourly(hourly.value),
       songs: trimSongMap(songs.value, 120),
@@ -416,6 +557,11 @@ export const useStatsStore = defineStore('stats', () => {
         totalSeconds: ownTotalSeconds.value,
         totalPlays: ownTotalPlays.value,
         daily: pruneDailyBuckets({ ...ownDaily.value }, 35),
+        monthly: pruneMonthlyBuckets(ownMonthly.value, {
+          maxMonths: MONTHLY_HISTORY_MONTHS,
+          maxSongs: MONTHLY_TOP_SONGS,
+          maxArtists: MONTHLY_TOP_ARTISTS,
+        }),
         songs: trimSongMap(ownSongs.value, 120),
         artists: { ...ownArtists.value },
       },
@@ -465,7 +611,20 @@ export const useStatsStore = defineStore('stats', () => {
       ownTotalPlays.value = Math.max(0, Number(cleanOwnSource.totalPlays) || 0);
       ownSongs.value = cleanOwnSource.songs && typeof cleanOwnSource.songs === 'object' ? { ...cleanOwnSource.songs } : {};
       ownArtists.value = cleanOwnSource.artists && typeof cleanOwnSource.artists === 'object' ? { ...cleanOwnSource.artists } : {};
-      peerShards.value = raw.peerShards && typeof raw.peerShards === 'object' ? { ...raw.peerShards } : {};
+      if (cleanOwnSource.monthly && typeof cleanOwnSource.monthly === 'object') {
+        ownMonthly.value = pruneMonthlyBuckets(cleanOwnSource.monthly, {
+          maxMonths: MONTHLY_HISTORY_MONTHS,
+          maxSongs: MONTHLY_TOP_SONGS,
+          maxArtists: MONTHLY_TOP_ARTISTS,
+        });
+      } else {
+        ownMonthly.value = backfillMonthlyFromLegacy(
+          cleanOwnDaily,
+          ownSongs.value,
+          ownArtists.value,
+        );
+      }
+      peerShards.value = sanitizePeerShards(raw.peerShards);
       hourlyDate.value = today;
       hourly.value = raw.hourlyDate === today ? normalizeHourly(raw.hourly) : createEmptyHourlyBuckets();
       recomputeAggregatedFromShards();
@@ -476,7 +635,12 @@ export const useStatsStore = defineStore('stats', () => {
       ownTotalPlays.value = Math.max(cleanDaily[today]?.plays ?? 0, Number(raw.totalPlays) || 0);
       ownSongs.value = raw.songs && typeof raw.songs === 'object' ? { ...raw.songs } : {};
       ownArtists.value = raw.artists && typeof raw.artists === 'object' ? { ...raw.artists } : {};
-      peerShards.value = raw.peerShards && typeof raw.peerShards === 'object' ? { ...raw.peerShards } : {};
+      ownMonthly.value = backfillMonthlyFromLegacy(
+        cleanDaily,
+        ownSongs.value,
+        ownArtists.value,
+      );
+      peerShards.value = sanitizePeerShards(raw.peerShards);
       hourlyDate.value = today;
       hourly.value = raw.hourlyDate === today ? normalizeHourly(raw.hourly) : createEmptyHourlyBuckets();
       recomputeAggregatedFromShards();
@@ -521,6 +685,8 @@ export const useStatsStore = defineStore('stats', () => {
     hourly.value = nextHours;
 
     const key = song.hash ? song.hash.toLowerCase() : song.id;
+    const monthKey = today.slice(0, 7);
+    ownMonthly.value = bumpMonthlyPlayMap(ownMonthly.value, monthKey, today, h, song, key);
     const prevOwnSong = ownSongs.value[key];
     ownSongs.value[key] = {
       key,
@@ -556,7 +722,11 @@ export const useStatsStore = defineStore('stats', () => {
     nextHours[h] = { seconds: nextHours[h].seconds + deltaSec, plays: nextHours[h].plays };
     hourly.value = nextHours;
 
-    recomputeAggregatedFromShards();
+    const monthKey = today.slice(0, 7);
+    ownMonthly.value = bumpMonthlyDeltaMap(ownMonthly.value, monthKey, today, h, deltaSec);
+    monthly.value = bumpMonthlyDeltaMap(monthly.value, monthKey, today, h, deltaSec);
+
+    recomputeAggregatedFromShards({ recomputeMonthly: false });
     schedulePersist();
   }
 
@@ -602,7 +772,9 @@ export const useStatsStore = defineStore('stats', () => {
     totalPlays,
     totalDurationLabel,
     daily,
+    monthly,
     hourly,
+    songs,
     last7DaysSeries,
     today24HourSeries,
     topSongs,

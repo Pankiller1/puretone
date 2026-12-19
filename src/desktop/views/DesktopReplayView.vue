@@ -18,6 +18,7 @@ import { useStatsStore, type SongPlayStat } from '@/stores/stats';
 import { useUiStore } from '@/stores/ui';
 import { useI18n } from '@/i18n';
 import ListeningStatsChart from '@/components/ListeningStatsChart.vue';
+import MonthlyListeningReport from '@/components/MonthlyListeningReport.vue';
 import LoginDevicesSheet from '@/components/LoginDevicesSheet.vue';
 
 const accounts = useAccountsStore();
@@ -315,6 +316,10 @@ async function onRefreshProfile() {
         <div class="space-y-6 min-w-0">
           <div class="dt-replay-chart min-w-0">
             <ListeningStatsChart />
+          </div>
+
+          <div class="dt-replay-monthly min-w-0">
+            <MonthlyListeningReport />
           </div>
 
           <section

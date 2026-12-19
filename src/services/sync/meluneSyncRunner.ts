@@ -5,6 +5,7 @@ import { usePlayerStore } from '@/stores/player';
 import { useSettingsStore } from '@/stores/settings';
 import { useStatsStore, type PeerListeningShard, type SongPlayStat, type StatBucket } from '@/stores/stats';
 import { useConnectStore } from './meluneConnectService';
+import { trimMonthlyForSync } from '@/utils/monthlyReport';
 import {
   type DeviceStatsShard,
   type MeluneSyncEnvelope,
@@ -30,6 +31,7 @@ function toDeviceStatsShard(shard: PeerListeningShard): DeviceStatsShard {
       lastPlayedAt: item.lastPlayedAt,
     };
   }
+  const monthly = trimMonthlyForSync(shard.monthly || {});
   return {
     deviceId: shard.deviceId,
     platform: shard.platform || 'unknown',
@@ -38,6 +40,7 @@ function toDeviceStatsShard(shard: PeerListeningShard): DeviceStatsShard {
     dailySeconds,
     dailyPlays,
     songPlayCounts,
+    monthly: Object.keys(monthly).length > 0 ? monthly : undefined,
     updatedAt: shard.updatedAt || Date.now(),
   };
 }
@@ -66,12 +69,14 @@ function fromDeviceStatsShard(shard: DeviceStatsShard): PeerListeningShard {
       lastPlayedAt: Number(item.lastPlayedAt || shard.updatedAt) || 0,
     };
   }
+  const monthly = shard.monthly ? trimMonthlyForSync(shard.monthly) : undefined;
   return {
     deviceId: shard.deviceId,
     platform: shard.platform || 'unknown',
     totalSeconds: Math.max(0, Number(shard.totalListeningSec) || 0),
     totalPlays: Math.max(0, Number(shard.totalPlays) || 0),
     daily,
+    ...(monthly && Object.keys(monthly).length > 0 ? { monthly } : {}),
     songs,
     updatedAt: Number(shard.updatedAt) || Date.now(),
   };

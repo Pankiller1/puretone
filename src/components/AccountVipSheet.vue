@@ -16,6 +16,7 @@ import { useApplePaneTransition } from '@/composables/useApplePaneTransition';
 import { echoSystem } from '@/native/echoSystem';
 import { pluginVisualSurfaceStyle, resolvePluginVisual } from '@/services/plugins/pluginUiMeta';
 import ListeningStatsChart from './ListeningStatsChart.vue';
+import MonthlyListeningReport from './MonthlyListeningReport.vue';
 import PluginHubTab from './PluginHubTab.vue';
 import SettingsTabPanel from './SettingsTabPanel.vue';
 import LoginDevicesSheet from './LoginDevicesSheet.vue';
@@ -457,6 +458,7 @@ const compactMetaLine = computed(() => {
               </section>
 
               <ListeningStatsChart />
+              <MonthlyListeningReport />
               </div>
 
               <!-- ==================== TAB 2: 扩展插件 (melune-ext/v1) ==================== -->

@@ -2344,6 +2344,31 @@ export const usePlayerStore = defineStore('player', () => {
   }
 
   /**
+   * Switch the active track within the EXISTING queue without replacing queue
+   * order or changing playMode (used by the desktop Cover Gallery rail: visual
+   * cards always follow queue order even in shuffle mode).
+   */
+  async function playQueueIndex(
+    index: number,
+    options?: { autoPlay?: boolean; manualCrossfade?: boolean },
+  ) {
+    if (!queue.value.length) return;
+    const target = Math.max(0, Math.min(queue.value.length - 1, Math.round(Number(index) || 0)));
+    const autoPlay = options?.autoPlay !== false;
+    const manualCrossfade = options?.manualCrossfade !== false;
+    if (target === currentIndex.value) {
+      if (autoPlay && !isPlaying.value) {
+        await loadAndPlayCurrent(true, undefined, { manualCrossfade });
+      }
+      return;
+    }
+    currentIndex.value = target;
+    consumePinnedKeyAt(target);
+    setShuffleNextIndex(-1);
+    await loadAndPlayCurrent(autoPlay, undefined, { manualCrossfade });
+  }
+
+  /**
    * Millisecond-accurate cross-device handoff receiver (zero blind setTimeout seek!).
    * - Freezes precisely at the pushed/pulled millisecond so zero lyrics are skipped.
    * - Reuses the currently loaded stream (0ms seek) when both devices are already on the exact same song.
@@ -3234,6 +3259,7 @@ export const usePlayerStore = defineStore('player', () => {
     hydrate,
     playSong,
     playQueue,
+    playQueueIndex,
     applyHandoffState,
     playPersonalFm,
     setPersonalFmPreferences,

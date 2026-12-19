@@ -1,6 +1,13 @@
 import { nativeHttpRequest } from '@/native/echoHttp';
 import { echoSystem } from '@/native/echoSystem';
 import type { Song } from '@/types/music';
+import {
+  SYNC_MONTHLY_HISTORY_MONTHS,
+  SYNC_MONTHLY_TOP_ARTISTS,
+  SYNC_MONTHLY_TOP_SONGS,
+  mergeMonthlyMapMax,
+  type MonthlyListeningBucket,
+} from '@/utils/monthlyReport';
 
 const WEBDAV_CONFIG_KEY = 'sync.webdav.config.v1';
 const WEBDAV_FILE_NAME = 'melune-sync-v1.json';
@@ -69,6 +76,8 @@ export interface DeviceStatsShard {
   dailySeconds: Record<string, number>;
   dailyPlays?: Record<string, number>;
   songPlayCounts: Record<string, { title: string; artist: string; coverUrl?: string; count: number; lastPlayedAt?: number }>;
+  /** Compact recent monthly report shards (per-device CRDT, merged by max). */
+  monthly?: Record<string, MonthlyListeningBucket>;
   updatedAt: number;
 }
 
@@ -184,7 +193,13 @@ export function mergeSyncEnvelopes(
           songs[k] = { ...item };
         }
       }
-      mergedShards[devId] = {
+      const monthly = mergeMonthlyMapMax(ls.monthly || {}, rs.monthly || {}, {
+        maxMonths: SYNC_MONTHLY_HISTORY_MONTHS,
+        maxSongs: SYNC_MONTHLY_TOP_SONGS,
+        maxArtists: SYNC_MONTHLY_TOP_ARTISTS,
+        stripSongCovers: true,
+      });
+      const mergedShard: DeviceStatsShard = {
         deviceId: devId,
         platform: ls.updatedAt >= rs.updatedAt ? ls.platform : rs.platform,
         totalListeningSec: Math.max(ls.totalListeningSec || 0, rs.totalListeningSec || 0),
@@ -194,6 +209,10 @@ export function mergeSyncEnvelopes(
         songPlayCounts: songs,
         updatedAt: Math.max(ls.updatedAt || 0, rs.updatedAt || 0),
       };
+      if (Object.keys(monthly).length > 0) {
+        mergedShard.monthly = monthly;
+      }
+      mergedShards[devId] = mergedShard;
     }
   }
 

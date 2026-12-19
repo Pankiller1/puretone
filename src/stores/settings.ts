@@ -139,6 +139,7 @@ export interface PersistedSettings {
   desktopGlobalShortcuts?: boolean;
   desktopSpectrumEnabled?: boolean;
   desktopImmersiveMotion?: boolean;
+  desktopImmersiveKeepScreenOn?: boolean;
   desktopCustomShortcuts?: Record<string, string>;
   desktopHiddenSidebarItems?: string[];
   desktopPinnedPluginIds?: string[];
@@ -223,6 +224,7 @@ const DEFAULTS: PersistedSettings = {
   desktopGlobalShortcuts: true,
   desktopSpectrumEnabled: true,
   desktopImmersiveMotion: true,
+  desktopImmersiveKeepScreenOn: true,
   desktopCustomShortcuts: {},
   desktopHiddenSidebarItems: [],
   desktopPinnedPluginIds: [],
@@ -523,6 +525,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const desktopGlobalShortcuts = ref<boolean>(DEFAULTS.desktopGlobalShortcuts ?? true);
   const desktopSpectrumEnabled = ref<boolean>(DEFAULTS.desktopSpectrumEnabled ?? true);
   const desktopImmersiveMotion = ref<boolean>(DEFAULTS.desktopImmersiveMotion ?? true);
+  const desktopImmersiveKeepScreenOn = ref<boolean>(DEFAULTS.desktopImmersiveKeepScreenOn ?? true);
   const desktopCustomShortcuts = ref<Record<string, string>>({});
   const desktopHiddenSidebarItems = ref<string[]>([]);
   const desktopPinnedPluginIds = ref<string[]>([]);
@@ -913,6 +916,8 @@ export const useSettingsStore = defineStore('settings', () => {
       typeof saved.desktopSpectrumEnabled === 'boolean' ? saved.desktopSpectrumEnabled : true;
     desktopImmersiveMotion.value =
       typeof saved.desktopImmersiveMotion === 'boolean' ? saved.desktopImmersiveMotion : true;
+    desktopImmersiveKeepScreenOn.value =
+      typeof saved.desktopImmersiveKeepScreenOn === 'boolean' ? saved.desktopImmersiveKeepScreenOn : true;
     desktopCustomShortcuts.value =
       saved.desktopCustomShortcuts && typeof saved.desktopCustomShortcuts === 'object'
         ? Object.fromEntries(
@@ -1067,6 +1072,7 @@ export const useSettingsStore = defineStore('settings', () => {
       desktopGlobalShortcuts,
       desktopSpectrumEnabled,
       desktopImmersiveMotion,
+      desktopImmersiveKeepScreenOn,
       macosMenuBarLyrics,
       desktopCustomShortcuts,
       connectAllowControlled,
@@ -1194,6 +1200,7 @@ export const useSettingsStore = defineStore('settings', () => {
       desktopGlobalShortcuts: desktopGlobalShortcuts.value,
       desktopSpectrumEnabled: desktopSpectrumEnabled.value,
       desktopImmersiveMotion: desktopImmersiveMotion.value,
+      desktopImmersiveKeepScreenOn: desktopImmersiveKeepScreenOn.value,
       desktopCustomShortcuts: { ...desktopCustomShortcuts.value },
       desktopHiddenSidebarItems: [...desktopHiddenSidebarItems.value],
       desktopPinnedPluginIds: [...desktopPinnedPluginIds.value],
@@ -1325,6 +1332,9 @@ export const useSettingsStore = defineStore('settings', () => {
     }
     if (typeof saved.desktopImmersiveMotion === 'boolean') {
       desktopImmersiveMotion.value = saved.desktopImmersiveMotion;
+    }
+    if (typeof saved.desktopImmersiveKeepScreenOn === 'boolean') {
+      desktopImmersiveKeepScreenOn.value = saved.desktopImmersiveKeepScreenOn;
     }
     if (saved.desktopCustomShortcuts && typeof saved.desktopCustomShortcuts === 'object') {
       desktopCustomShortcuts.value = Object.fromEntries(
@@ -1619,6 +1629,7 @@ export const useSettingsStore = defineStore('settings', () => {
     desktopGlobalShortcuts,
     desktopSpectrumEnabled,
     desktopImmersiveMotion,
+    desktopImmersiveKeepScreenOn,
     desktopCustomShortcuts,
     desktopHiddenSidebarItems,
     desktopPinnedPluginIds,

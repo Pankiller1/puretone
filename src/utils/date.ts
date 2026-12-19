@@ -4,6 +4,10 @@ export function formatLocalDate(date = new Date()): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+export function formatLocalMonth(date = new Date()): string {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
+}
+
 export function formatSecondsDate(sec: number): string {
   const d = new Date(sec * 1000);
   if (Number.isNaN(d.getTime())) return '';

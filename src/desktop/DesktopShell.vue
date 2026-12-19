@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Icon } from '@iconify/vue';
 import iconX from '@iconify/icons-tabler/x';
@@ -16,6 +16,8 @@ import { formatDevicePlatformLabel, useConnectStore } from '@/services/sync/melu
 import { buildLocalSyncEnvelope, mergeIncomingLanStatsPayload } from '@/services/sync/meluneSyncRunner';
 import { useI18n } from '@/i18n';
 import { echoPlayer } from '@/native/echoPlayer';
+import { echoSystem } from '@/native/echoSystem';
+import { shouldKeepDesktopImmersiveStageScreenOn } from '@/utils/keepScreenOnPolicy';
 import { isDesktopRuntime, isMacDesktopRuntime, prewarmTauriBindings } from '@/platform/runtime';
 import {
   tauriSystemBridge,
@@ -51,6 +53,26 @@ const desktop = useDesktopStore();
 const connect = useConnectStore();
 const { t } = useI18n();
 useDesktopOverlayScrollbars();
+
+// macOS: keep the display awake ONLY while the expanded immersive fullscreen stage is
+// visible and playback is active. Normal window playback/fullscreen never triggers this.
+const desktopImmersiveKeepScreenOn = computed(() =>
+  shouldKeepDesktopImmersiveStageScreenOn({
+    isMacDesktop: isDesktopRuntime() && isMacDesktopRuntime(),
+    enabled: settings.desktopImmersiveKeepScreenOn,
+    immersiveStageOpen: desktop.immersiveOpen,
+    isPlaying: player.isPlaying,
+  }),
+);
+
+watch(
+  desktopImmersiveKeepScreenOn,
+  (enabled) => {
+    if (!isDesktopRuntime() || !isMacDesktopRuntime()) return;
+    void echoSystem.setKeepScreenOn(enabled).catch(() => {});
+  },
+  { immediate: true },
+);
 
 let unlistenWindowState: (() => void) | null = null;
 let unlistenLyricsState: (() => void) | null = null;
@@ -855,6 +877,9 @@ onMounted(async () => {
 onUnmounted(() => {
   if (typeof window !== 'undefined') {
     window.removeEventListener('resize', onWindowResize);
+  }
+  if (isDesktopRuntime() && isMacDesktopRuntime()) {
+    void echoSystem.setKeepScreenOn(false).catch(() => {});
   }
   if (connectSnapTimer !== null) {
     clearInterval(connectSnapTimer);
