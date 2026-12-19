@@ -139,11 +139,10 @@ describe('MELUNE v2.8.1-beta.3 — Dual-Platform Android & PC Full Polish Regres
 
   it('6. PC Home 4-card balanced Bento, SongTable 6 quick actions + responsive narrow layout, and complete PC MV removal', () => {
     const home = read('src/desktop/views/DesktopHomeView.vue');
-    expect(home).toContain('dt-quick-access-grid');
-    expect(home).toContain('data-home-quick-card="favorites"');
-    expect(home).toContain('data-home-quick-card="recent"');
-    expect(home).toContain('data-home-quick-card="rankings"');
-    expect(home).toContain('data-home-quick-card="replay"');
+    expect(home).not.toContain('dt-quick-access-grid');
+    expect(home).not.toContain('data-home-quick-card');
+    expect(home).toContain('data-desktop-home-editorial-picks');
+    expect(home).toContain('data-desktop-home-playlists');
     expect(home).not.toContain('quickPlaylists');
 
     const table = read('src/desktop/DesktopSongTable.vue');

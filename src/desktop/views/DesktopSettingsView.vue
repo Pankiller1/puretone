@@ -290,7 +290,7 @@ const accentOptions = computed(() => [
   {
     id: 'apple-music-red-white' as AccentThemeMode,
     label: t('desktop.settings.accentAppleMusicRedWhite'),
-    dotStyle: 'background: linear-gradient(135deg, #ffffff 0 48%, #FA2D48 48% 100%)',
+    dotStyle: 'background: linear-gradient(135deg, #ffffff 0 48%, #E60012 48% 100%)',
   },
   {
     id: 'apple-red' as AccentThemeMode,

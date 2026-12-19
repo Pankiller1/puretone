@@ -75,7 +75,7 @@ describe('MELUNE PC v2.8.0 Flagship Overhaul & Dual-Device Synergy', () => {
     const home = readText('src/desktop/views/DesktopHomeView.vue');
     expect(home).toContain('dt-apple-poster-daily');
     expect(home).toContain('dt-apple-poster-fm');
-    expect(home).toContain('dt-quick-access-grid');
+    expect(home).not.toContain('dt-quick-access-grid');
     expect(home).toContain('DesktopSmartImage');
 
     const glass = readText('src/desktop/desktop-glass.css');

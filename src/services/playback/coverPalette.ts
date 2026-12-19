@@ -10,8 +10,8 @@ export const DEFAULT_APPLE_PALETTE: CoverPalette = {
 
 /** Classic Apple Music red & white desktop theme constants. */
 export const APPLE_MUSIC_RED_WHITE_ACCENT = {
-  light: '#FA2D48',
-  dark: '#FF4D6D',
+  light: '#E60012',
+  dark: '#FF2D3A',
 } as const;
 
 export const APPLE_MUSIC_RED_WHITE_FLUID_COLORS: [string, string, string, string] = [

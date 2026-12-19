@@ -19,8 +19,8 @@ describe('macOS Desktop Apple Music Red & White Theme + Song Table Refinement', 
     expect(settings).toContain("root.setAttribute('data-accent-theme', 'apple-music-red-white')");
     expect(settings).toContain("root.removeAttribute('data-accent-theme')");
 
-    expect(palette).toContain("light: '#FA2D48'");
-    expect(palette).toContain("dark: '#FF4D6D'");
+    expect(palette).toContain("light: '#E60012'");
+    expect(palette).toContain("dark: '#FF2D3A'");
     expect(player).toContain("mode === 'apple-music-red-white'");
     expect(player).toContain('APPLE_MUSIC_RED_WHITE_ACCENT');
     expect(player).toContain('APPLE_MUSIC_RED_WHITE_FLUID_COLORS');
@@ -39,10 +39,10 @@ describe('macOS Desktop Apple Music Red & White Theme + Song Table Refinement', 
     expect(lightBlock).toContain('--dt-canvas-bg: #ffffff;');
     expect(lightBlock).toContain('--bg-grouped: #f5f5f7;');
     expect(lightBlock).toContain('--text-primary: #1d1d1f;');
-    expect(lightBlock).toContain('--dt-selected-row: rgba(250, 45, 72, 0.11);');
+    expect(lightBlock).toContain('--dt-selected-row: rgba(230, 0, 18, 0.11);');
     expect(darkBlock).toContain('--dt-canvas-bg: #000000;');
     expect(darkBlock).toContain('--text-primary: #f5f5f7;');
-    expect(darkBlock).toContain('--dt-selected-row: rgba(255, 77, 109, 0.16);');
+    expect(darkBlock).toContain('--dt-selected-row: rgba(255, 45, 58, 0.18);');
 
     // Inline labels in all three locales.
     for (const key of ['desktop.settings.accentAppleMusicRedWhite'] as const) {
@@ -85,5 +85,28 @@ describe('macOS Desktop Apple Music Red & White Theme + Song Table Refinement', 
     expect(report).toContain('background: var(--accent);');
     expect(report).toContain('rgba(var(--accent-rgb, 52, 86, 190)');
     expect(report).not.toContain('linear-gradient(135deg, #3456be 0%, #7c9bff 100%)');
+  });
+});
+
+describe('macOS Desktop Home Streamlining', () => {
+  it('removes quick access, official charts, new song express, and playlist plaza from desktop home', () => {
+    const home = readText('src/desktop/views/DesktopHomeView.vue');
+    expect(home).not.toContain('data-desktop-home-quick-picks');
+    expect(home).not.toContain('data-home-quick-card');
+    expect(home).not.toContain('data-desktop-home-rankings');
+    expect(home).not.toContain('data-desktop-home-new-songs');
+    expect(home).not.toContain('data-desktop-home-top-playlists');
+    expect(home).not.toContain('loadPublicDiscovery');
+    expect(home).not.toContain('rankCharts');
+    expect(home).not.toContain('topPlaylists');
+    expect(home).not.toContain('getTopPlaylists');
+    expect(home).not.toContain('getNewSongs');
+    expect(home).not.toContain('getRankList');
+
+    // Kept personalized sections.
+    expect(home).toContain('data-desktop-home-editorial-picks');
+    expect(home).toContain('data-desktop-home-playlists');
+    expect(home).toContain('data-desktop-home-recent');
+    expect(home).toContain('data-desktop-home-follow-new');
   });
 });
