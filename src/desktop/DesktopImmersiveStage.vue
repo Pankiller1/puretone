@@ -28,6 +28,10 @@ import DesktopAudioFxPopover from './components/DesktopAudioFxPopover.vue';
 import DesktopSpectrumVisualizer from './components/DesktopSpectrumVisualizer.vue';
 import DesktopCoverRailStage from './DesktopCoverRailStage.vue';
 import { isMacDesktopRuntime } from '@/platform/runtime';
+import {
+  APPLE_MUSIC_RED_WHITE_ACCENT,
+  APPLE_MUSIC_RED_WHITE_FLUID_COLORS,
+} from '@/services/playback/coverPalette';
 import { useDesktopStore, type DesktopImmersiveMode } from './desktopState';
 
 const STAGE_ENTER_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -245,13 +249,15 @@ function cancelStageAnimations() {
 
 const stagePaletteVars = computed(() => {
   const pal = player.palette;
+  const redWhite = settings.accentMode === 'apple-music-red-white';
+  const fluid = redWhite ? APPLE_MUSIC_RED_WHITE_FLUID_COLORS : pal.fluidColors;
   const energy = Math.max(0, Math.min(1, Number(player.audioEnergy || 0)));
   return {
-    '--stage-accent': pal.accentDark || '#6B96FF',
-    '--stage-accent-light': pal.accentLight || '#3456BE',
-    '--stage-fluid-1': pal.fluidColors[0] || '#28469E',
-    '--stage-fluid-2': pal.fluidColors[1] || '#1A2D70',
-    '--stage-fluid-3': pal.fluidColors[2] || '#0B1336',
+    '--stage-accent': redWhite ? APPLE_MUSIC_RED_WHITE_ACCENT.dark : pal.accentDark || '#6B96FF',
+    '--stage-accent-light': redWhite ? APPLE_MUSIC_RED_WHITE_ACCENT.light : pal.accentLight || '#3456BE',
+    '--stage-fluid-1': fluid[0] || '#28469E',
+    '--stage-fluid-2': fluid[1] || '#1A2D70',
+    '--stage-fluid-3': fluid[2] || '#0B1336',
     '--stage-energy': String(energy.toFixed(3)),
   };
 });

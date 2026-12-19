@@ -433,7 +433,7 @@ const topArtistInitial = computed(() => {
     <div class="flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
         <span
-          class="w-7 h-7 rounded-[9px] bg-[#3456be]/12 am-accent-text inline-flex items-center justify-center shrink-0"
+          class="w-7 h-7 rounded-[9px] bg-[var(--accent)]/12 am-accent-text inline-flex items-center justify-center shrink-0"
         >
           <Icon :icon="iconCalendar" class="w-4 h-4" />
         </span>
@@ -495,7 +495,7 @@ const topArtistInitial = computed(() => {
 
       <span
         v-if="report.isCurrentMonth"
-        class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[#3456be]/12 am-accent-text whitespace-nowrap"
+        class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[var(--accent)]/12 am-accent-text whitespace-nowrap"
       >
         {{ t('monthly.currentMonthBadge') }}
       </span>
@@ -814,7 +814,7 @@ const topArtistInitial = computed(() => {
           </div>
         </div>
         <span
-          class="w-10 h-10 rounded-[13px] bg-[var(--bg-card)]/70 border border-[var(--hairline)] inline-flex items-center justify-center text-[#3456be] shrink-0"
+          class="w-10 h-10 rounded-[13px] bg-[var(--bg-card)]/70 border border-[var(--hairline)] inline-flex items-center justify-center text-[var(--accent)] shrink-0"
           aria-hidden="true"
         >
           <Icon :icon="iconHeadphones" class="w-5 h-5" />
@@ -1209,8 +1209,8 @@ const topArtistInitial = computed(() => {
 <style scoped>
 .mr-hero {
   background:
-    radial-gradient(120% 120% at 100% 0%, rgba(52, 86, 190, 0.18) 0%, rgba(52, 86, 190, 0) 52%),
-    linear-gradient(135deg, rgba(52, 86, 190, 0.12) 0%, rgba(255, 55, 95, 0.07) 100%);
+    radial-gradient(120% 120% at 100% 0%, rgba(var(--accent-rgb, 52, 86, 190), 0.18) 0%, rgba(var(--accent-rgb, 52, 86, 190), 0) 52%),
+    linear-gradient(135deg, rgba(var(--accent-rgb, 52, 86, 190), 0.12) 0%, rgba(255, 55, 95, 0.07) 100%);
   border: 1px solid var(--hairline);
 }
 
@@ -1262,20 +1262,20 @@ button.mr-day-cell:active {
 }
 
 .mr-heat-1 {
-  background: rgba(52, 86, 190, 0.16);
+  background: rgba(var(--accent-rgb, 52, 86, 190), 0.16);
 }
 
 .mr-heat-2 {
-  background: rgba(52, 86, 190, 0.32);
+  background: rgba(var(--accent-rgb, 52, 86, 190), 0.32);
 }
 
 .mr-heat-3 {
-  background: rgba(52, 86, 190, 0.54);
+  background: rgba(var(--accent-rgb, 52, 86, 190), 0.54);
   color: #ffffff;
 }
 
 .mr-heat-4 {
-  background: rgba(52, 86, 190, 0.82);
+  background: rgba(var(--accent-rgb, 52, 86, 190), 0.82);
   color: #ffffff;
 }
 
@@ -1284,19 +1284,19 @@ button.mr-day-cell:active {
 }
 
 .mr-legend-1 {
-  background: rgba(52, 86, 190, 0.16);
+  background: rgba(var(--accent-rgb, 52, 86, 190), 0.16);
 }
 
 .mr-legend-2 {
-  background: rgba(52, 86, 190, 0.32);
+  background: rgba(var(--accent-rgb, 52, 86, 190), 0.32);
 }
 
 .mr-legend-3 {
-  background: rgba(52, 86, 190, 0.54);
+  background: rgba(var(--accent-rgb, 52, 86, 190), 0.54);
 }
 
 .mr-legend-4 {
-  background: rgba(52, 86, 190, 0.82);
+  background: rgba(var(--accent-rgb, 52, 86, 190), 0.82);
 }
 
 .mr-hours-grid {
@@ -1338,8 +1338,8 @@ button.mr-day-cell:active {
   border-radius: var(--dt-radius-panel, 16px);
   border: 1px solid var(--hairline);
   background:
-    radial-gradient(120% 120% at 100% 0%, rgba(52, 86, 190, 0.16) 0%, rgba(52, 86, 190, 0) 54%),
-    linear-gradient(135deg, rgba(52, 86, 190, 0.1) 0%, rgba(255, 55, 95, 0.06) 100%);
+    radial-gradient(120% 120% at 100% 0%, rgba(var(--accent-rgb, 52, 86, 190), 0.16) 0%, rgba(var(--accent-rgb, 52, 86, 190), 0) 54%),
+    linear-gradient(135deg, rgba(var(--accent-rgb, 52, 86, 190), 0.1) 0%, rgba(255, 55, 95, 0.06) 100%);
   padding: var(--dt-space-5, 24px);
 }
 
@@ -1592,8 +1592,8 @@ button.mr-day-cell:active {
   font-size: 19px;
   font-weight: 800;
   color: #ffffff;
-  background: linear-gradient(135deg, #3456be 0%, #7c9bff 100%);
-  box-shadow: 0 8px 20px rgba(52, 86, 190, 0.28);
+  background: var(--accent);
+  box-shadow: 0 8px 20px rgba(var(--accent-rgb, 52, 86, 190), 0.28);
 }
 
 .mr-story-artist-line {

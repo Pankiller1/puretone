@@ -233,7 +233,7 @@ function drawNow() {
   if (!ctx2d || !docLayout || viewportW < 20 || viewportH < 20) return;
   ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
   const accentHex =
-    settings.accentMode === 'classic-red'
+    settings.accentMode === 'classic-red' || settings.accentMode === 'apple-music-red-white'
       ? '#fa2d48'
       : settings.accentMode === 'apple-red'
         ? '#6b96ff'

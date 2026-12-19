@@ -44,7 +44,7 @@ import DesktopSmartImage from './components/DesktopSmartImage.vue';
 type SortColumn = DesktopTableSortColumn;
 type SortDir = DesktopTableSortDir;
 
-const ROW_HEIGHT = 52;
+const ROW_HEIGHT = 48;
 
 const props = withDefaults(
   defineProps<{
@@ -626,7 +626,7 @@ defineExpose({
 
     <!-- Sticky Sortable Column Header (macOS Apple Music Crisp Hairline Header + Batch Toggle) -->
     <div
-      class="dt-table-grid sticky top-0 z-10 grid items-center gap-3 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--text-tertiary)] border-b border-[var(--hairline)] bg-[var(--dt-canvas-solid)]/88 backdrop-blur-xl"
+      class="dt-table-grid sticky top-0 z-10 grid items-center gap-3 px-3 py-2 text-[11px] font-medium tracking-[0.02em] text-[var(--text-tertiary)] border-b border-[var(--hairline)] bg-[var(--dt-canvas-solid)]/92 backdrop-blur-xl"
     >
       <div class="flex items-center justify-center gap-1">
         <button
@@ -728,18 +728,16 @@ defineExpose({
           :key="songRowKey(entry.song, entry.originalIndex)"
           :data-song-key="songIdentityKey(entry.song)"
           draggable="true"
-          class="dt-table-grid group grid items-center gap-3 h-[54px] px-3 rounded-[9px] transition-colors cursor-default"
+          class="dt-table-grid group grid items-center gap-3 h-12 px-3 rounded-[8px] transition-colors cursor-default"
           :class="[
             pulseKey === songRowKey(entry.song, entry.originalIndex) ? 'dt-row-locate-pulse' : '',
             selectedKeys.has(songRowKey(entry.song, entry.originalIndex))
               ? 'bg-[var(--dt-selected-row)]'
               : isCurrent(entry.song)
-                ? 'bg-[var(--dt-selected-row)]/72'
+                ? 'bg-[var(--dt-selected-row)]'
                 : props.highlightedKey && props.highlightedKey === songIdentityKey(entry.song)
                   ? 'bg-[var(--dt-selected-row)]'
-                  : displayIdx % 2 === 1
-                    ? 'bg-[var(--bg-subtle)]/28 hover:bg-[var(--dt-hover-row)]'
-                    : 'hover:bg-[var(--dt-hover-row)]',
+                  : 'hover:bg-[var(--dt-hover-row)]',
             entry.song.isGray ? 'opacity-55' : '',
           ]"
           @click="onRowClick(entry.song, entry.originalIndex, displayIdx, $event)"
@@ -793,7 +791,7 @@ defineExpose({
               >
                 {{ displayIdx + 1 }}
               </span>
-              <span v-else class="text-[12px] font-medium tabular-nums text-[var(--text-tertiary)]">
+              <span v-else class="text-[11.5px] font-normal tabular-nums text-[var(--text-tertiary)]">
                 {{ displayIdx + 1 }}
               </span>
             </div>
@@ -802,14 +800,14 @@ defineExpose({
 
           <!-- Artwork + Song Title + Quality / VIP Badges -->
           <div class="flex items-center gap-3 min-w-0">
-            <div class="w-9 h-9 rounded-[8px] overflow-hidden bg-[var(--bg-subtle)] shrink-0 shadow-xs">
+            <div class="w-10 h-10 rounded-[8px] overflow-hidden bg-[var(--bg-subtle)] shrink-0">
               <DesktopSmartImage :src="entry.song.coverUrl" :alt="entry.song.title" />
             </div>
 
             <div class="min-w-0 flex items-center gap-1.5">
               <span
-                class="text-[13.5px] font-semibold truncate"
-                :class="isCurrent(entry.song) ? 'am-accent-text' : 'text-[var(--text-primary)]'"
+                class="text-[13.5px] truncate"
+                :class="isCurrent(entry.song) ? 'am-accent-text font-semibold' : 'text-[var(--text-primary)] font-medium'"
               >
                 {{ entry.song.title }}
               </span>
@@ -839,7 +837,7 @@ defineExpose({
           <div class="min-w-0">
             <button
               type="button"
-              class="max-w-full truncate text-[12.5px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline border-0 bg-transparent p-0 text-left cursor-pointer"
+              class="max-w-full truncate text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline border-0 bg-transparent p-0 text-left cursor-pointer"
               @click.stop="
                 openArtistProfileFromSong(entry.song, router, ui, {
                   resolving: t('artist.resolving'),
@@ -856,7 +854,7 @@ defineExpose({
             <button
               v-if="entry.song.album"
               type="button"
-              class="max-w-full truncate text-[12.5px] text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:underline border-0 bg-transparent p-0 text-left cursor-pointer"
+              class="max-w-full truncate text-[12px] text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:underline border-0 bg-transparent p-0 text-left cursor-pointer"
               @click.stop="
                 openAlbumFromSong(entry.song, router, ui, t('album.empty'))
               "
@@ -870,7 +868,7 @@ defineExpose({
           <div class="flex items-center justify-end gap-0.5 pr-1">
             <button
               type="button"
-              class="w-7 h-7 rounded-full border-0 bg-transparent hover:bg-[var(--bg-subtle)] flex items-center justify-center cursor-pointer transition-opacity"
+              class="w-6 h-6 rounded-full border-0 bg-transparent hover:bg-[var(--bg-subtle)] flex items-center justify-center cursor-pointer transition-opacity"
               :class="isFavorite(entry.song) ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'"
               :title="isFavorite(entry.song) ? t('desktop.dock.unlike') : t('desktop.dock.like')"
               data-row-quick-fav
@@ -885,7 +883,7 @@ defineExpose({
 
             <button
               type="button"
-              class="w-7 h-7 rounded-full border-0 bg-transparent hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+              class="w-6 h-6 rounded-full border-0 bg-transparent hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
               :title="t('desktop.context.playNext')"
               data-row-quick-play-next
               @click.stop="quickPlayNext(entry.song)"
@@ -895,7 +893,7 @@ defineExpose({
 
             <button
               type="button"
-              class="dt-row-secondary-action w-7 h-7 rounded-full border-0 bg-transparent hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+              class="dt-row-secondary-action w-6 h-6 rounded-full border-0 bg-transparent hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
               :title="t('desktop.ctx.addToPlaylist')"
               data-row-quick-add-playlist
               @click.stop="quickAddToPlaylist(entry.song)"
@@ -906,7 +904,7 @@ defineExpose({
             <button
               v-if="entry.song.hash"
               type="button"
-              class="dt-row-secondary-action w-7 h-7 rounded-full border-0 bg-transparent hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:am-accent-text flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+              class="dt-row-secondary-action w-6 h-6 rounded-full border-0 bg-transparent hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:am-accent-text flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
               :title="t('desktop.ctx.comments')"
               data-row-quick-comments
               @click.stop="quickOpenComments(entry.song)"
@@ -917,7 +915,7 @@ defineExpose({
             <button
               v-if="entry.song.hash"
               type="button"
-              class="w-7 h-7 rounded-full border-0 bg-transparent hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:am-accent-text flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+              class="w-6 h-6 rounded-full border-0 bg-transparent hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:am-accent-text flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
               :title="t('desktop.context.download')"
               data-row-quick-download
               @click.stop="quickDownload(entry.song)"
@@ -927,7 +925,7 @@ defineExpose({
 
             <button
               type="button"
-              class="w-7 h-7 rounded-full border-0 bg-transparent hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+              class="w-6 h-6 rounded-full border-0 bg-transparent hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
               :title="t('desktop.table.more')"
               data-row-quick-more
               @click.stop="onRowContextMenu(entry.song, entry.originalIndex, $event)"
@@ -935,7 +933,7 @@ defineExpose({
               <Icon :icon="iconDots" class="w-4 h-4" />
             </button>
 
-            <span class="w-10 text-right text-[12px] font-medium tabular-nums text-[var(--text-tertiary)] shrink-0">
+            <span class="w-10 text-right text-[11.5px] font-medium tabular-nums text-[var(--text-tertiary)] shrink-0">
               {{ formatDuration(entry.song.duration) }}
             </span>
           </div>

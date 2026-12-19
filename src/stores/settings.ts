@@ -51,7 +51,7 @@ export {
 };
 
 export type AppearanceMode = 'system' | 'light' | 'dark';
-export type AccentThemeMode = 'dynamic' | 'classic-red' | 'apple-red';
+export type AccentThemeMode = 'dynamic' | 'classic-red' | 'apple-red' | 'apple-music-red-white';
 export type DesktopDoubleClickMode = 'play-all' | 'insert-single';
 export type DesktopFontPreset = 'system' | 'pingfang' | 'source-han' | 'harmony' | 'lxgw';
 export type AppLocale = 'system' | 'zh-CN' | 'zh-TW' | 'en';
@@ -239,6 +239,11 @@ const DEFAULTS: PersistedSettings = {
   macosMenuBarLyrics: true,
   audioSourcePriority: ['kugou'],
 };
+
+export function sanitizeAccentThemeMode(raw: unknown): AccentThemeMode {
+  if (raw === 'classic-red' || raw === 'apple-red' || raw === 'apple-music-red-white') return raw;
+  return 'dynamic';
+}
 
 export function sanitizeCarUiScale(raw: unknown): CarUiScaleMode {
   if (raw === 'auto') return 'auto';
@@ -590,6 +595,11 @@ export const useSettingsStore = defineStore('settings', () => {
     (root.style as unknown as Record<string, string>).zoom = scalePct === 100 ? '' : `${scalePct}%`;
     const fontStack = DESKTOP_FONT_STACKS[sanitizeDesktopFontFamily(desktopFontFamily.value)];
     root.style.setProperty('--dt-font-sans', fontStack);
+    if (accentMode.value === 'apple-music-red-white') {
+      root.setAttribute('data-accent-theme', 'apple-music-red-white');
+    } else {
+      root.removeAttribute('data-accent-theme');
+    }
   }
   const hapticsEnabled = ref<boolean>(DEFAULTS.hapticsEnabled);
   const autoCheckUpdate = ref<boolean>(DEFAULTS.autoCheckUpdate);
@@ -808,7 +818,7 @@ export const useSettingsStore = defineStore('settings', () => {
   async function hydrate() {
     const saved = await echoSystem.kvGetJson<Partial<PersistedSettings>>(STORAGE_KEY, {});
     appearance.value = saved.appearance ?? DEFAULTS.appearance;
-    accentMode.value = saved.accentMode ?? DEFAULTS.accentMode;
+    accentMode.value = sanitizeAccentThemeMode(saved.accentMode ?? DEFAULTS.accentMode);
     let resolvedGlass = sanitizeLiquidGlassPreset(
       saved.liquidGlassPreset !== undefined ? saved.liquidGlassPreset : saved.liquidGlassIntensity,
     );
@@ -1223,7 +1233,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
   async function importSnapshot(saved: Partial<PersistedSettings>) {
     if (saved.appearance) appearance.value = saved.appearance;
-    if (saved.accentMode) accentMode.value = saved.accentMode;
+    if (saved.accentMode) accentMode.value = sanitizeAccentThemeMode(saved.accentMode);
     if (saved.liquidGlassPreset !== undefined) {
       liquidGlassPreset.value = sanitizeLiquidGlassPreset(saved.liquidGlassPreset);
       liquidGlassIntensity.value = presetToLegacyIntensity(liquidGlassPreset.value);

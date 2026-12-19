@@ -288,11 +288,28 @@ const accentOptions = computed(() => [
     dotStyle: 'background: #FA2D48',
   },
   {
+    id: 'apple-music-red-white' as AccentThemeMode,
+    label: t('desktop.settings.accentAppleMusicRedWhite'),
+    dotStyle: 'background: linear-gradient(135deg, #ffffff 0 48%, #FA2D48 48% 100%)',
+  },
+  {
     id: 'apple-red' as AccentThemeMode,
     label: t('desktop.settings.accentMoonlit'),
     dotStyle: 'background: #3456BE',
   },
 ]);
+
+const previewThemeClass = computed(() => {
+  const redWhite = settings.accentMode === 'apple-music-red-white';
+  if (settings.isDark) {
+    return redWhite
+      ? 'bg-black border-white/12 text-white'
+      : 'bg-[#0b0d14] border-white/14 text-white';
+  }
+  return redWhite
+    ? 'bg-white border-black/10 text-[#1d1d1f]'
+    : 'bg-[#f4f5f7] border-slate-900/10 text-slate-900';
+});
 
 const localeOptions = computed(() => [
   { id: 'system' as AppLocale, label: t('settings.lang.system') },
@@ -836,7 +853,7 @@ function bandHeightPct(db: number): number {
 
                 <div
                   class="w-[260px] h-[94px] rounded-[14px] border overflow-hidden p-2 flex flex-col justify-between relative shrink-0 transition-all"
-                  :class="settings.isDark ? 'bg-[#0b0d14] border-white/14 text-white' : 'bg-[#f4f5f7] border-slate-900/10 text-slate-900'"
+                  :class="previewThemeClass"
                 >
                   <div
                     v-if="settings.desktopAmbientTint"

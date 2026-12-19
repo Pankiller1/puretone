@@ -1270,3 +1270,152 @@ body.is-lyrics-overlay-window #app {
   background: transparent !important;
   overflow: hidden !important;
 }
+
+/* ============================================================================
+   APPLE MUSIC CLASSIC RED & WHITE — macOS DESKTOP THEME PRESET
+   Light: white / grouped gray surfaces + Apple Music red accent
+   Dark:  black / graphite surfaces + Apple Music red accent
+   Follows "界面主题模式" (system / light / dark); does not force light mode.
+   ============================================================================ */
+html[data-accent-theme="apple-music-red-white"] {
+  --dt-frame-bg: #f2f2f4;
+  --dt-frame-rim: rgba(0, 0, 0, 0.075);
+  --dt-panel-bg: rgba(255, 255, 255, 0.97);
+  --dt-panel-border: rgba(0, 0, 0, 0.065);
+  --dt-panel-shadow: 0 4px 18px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --dt-window-bg: #f2f2f4;
+  --dt-canvas-bg: #ffffff;
+  --dt-canvas-solid: #ffffff;
+  --dt-sidebar-bg: rgba(248, 248, 250, 0.9);
+  --dt-inspector-bg: rgba(250, 250, 252, 0.92);
+  --dt-dock-bg: rgba(255, 255, 255, 0.95);
+  --dt-titlebar-bg: transparent;
+  --dt-hairline: rgba(0, 0, 0, 0.085);
+  --dt-glass-sidebar-bg: var(--dt-sidebar-bg);
+  --dt-glass-inspector-bg: var(--dt-inspector-bg);
+  --dt-glass-dock-bg: var(--dt-dock-bg);
+  --dt-glass-card-bg: #ffffff;
+  --dt-glass-card-hover: #fafafa;
+  --dt-glass-popover-bg: rgba(255, 255, 255, 0.98);
+  --dt-glass-pill-bg: rgba(0, 0, 0, 0.045);
+  --dt-glass-border: rgba(0, 0, 0, 0.08);
+  --dt-glass-hairline: rgba(0, 0, 0, 0.07);
+  --dt-glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  --dt-dock-shadow: 0 14px 36px rgba(0, 0, 0, 0.1), 0 2px 8px rgba(0, 0, 0, 0.045);
+  --dt-card-shadow: 0 4px 16px rgba(0, 0, 0, 0.055);
+  --dt-hover-row: rgba(0, 0, 0, 0.04);
+  --dt-selected-row: rgba(250, 45, 72, 0.11);
+  --dt-ambient-opacity: 0.055;
+  --dt-scrollbar-thumb: rgba(0, 0, 0, 0.16);
+  --dt-scrollbar-thumb-hover: rgba(0, 0, 0, 0.34);
+
+  --bg-canvas: #ffffff;
+  --bg-grouped: #f5f5f7;
+  --bg-card: #ffffff;
+  --bg-subtle: rgba(0, 0, 0, 0.045);
+  --text-primary: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --text-tertiary: #8e8e93;
+  --hairline: rgba(0, 0, 0, 0.09);
+  --seg-thumb-bg: #ffffff;
+  --avatar-ring-border: rgba(0, 0, 0, 0.12);
+  --guard-glass-bg: rgba(255, 255, 255, 0.92);
+  --glass-bg: rgba(255, 255, 255, 0.92);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --pill-shadow: 0 12px 30px rgba(0, 0, 0, 0.1), 0 2px 8px rgba(0, 0, 0, 0.04);
+  --tone-info-bg: rgba(250, 45, 72, 0.1);
+  --tone-info-fg: #c81e38;
+
+  --ml-hero-border: rgba(250, 45, 72, 0.14);
+  --ml-hero-pill-bg: rgba(250, 45, 72, 0.09);
+  --ml-hero-pill-fg: #c81e38;
+  --ml-hero-pill-border: rgba(250, 45, 72, 0.16);
+  --ml-hero-btn-sec-bg: rgba(250, 45, 72, 0.09);
+  --ml-hero-btn-sec-fg: #b81f35;
+  --ml-hero-btn-sec-border: rgba(250, 45, 72, 0.14);
+  --ml-hero-divider: rgba(250, 45, 72, 0.12);
+  --ml-about-meta-bg: rgba(250, 45, 72, 0.09);
+  --ml-about-meta-fg: #b81f35;
+
+  --lg-capsule-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(247, 247, 249, 0.94) 100%) !important;
+  --lg-surface-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.98) 0%, rgba(247, 247, 249, 0.95) 100%) !important;
+  --lg-sheet-bg: #ffffff !important;
+  --sticky-glass-bg: rgba(255, 255, 255, 0.94) !important;
+  --lg-refract-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(246, 246, 248, 0.97) 100%) !important;
+  --lg-refract-droplet-bg: linear-gradient(180deg, rgba(250, 250, 252, 0.98) 0%, rgba(242, 242, 245, 0.97) 100%) !important;
+  --lg-active-pill: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(246, 246, 248, 0.94) 100%) !important;
+  --lg-active-pill-border: rgba(0, 0, 0, 0.08) !important;
+  --lg-specular: inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+  --lg-outer-ring: 0 0 0 0.5px rgba(0, 0, 0, 0.06) !important;
+}
+
+html.dark[data-accent-theme="apple-music-red-white"] {
+  --dt-frame-bg: #000000;
+  --dt-frame-rim: rgba(255, 255, 255, 0.085);
+  --dt-panel-bg: rgba(18, 18, 20, 0.95);
+  --dt-panel-border: rgba(255, 255, 255, 0.075);
+  --dt-panel-shadow: 0 8px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  --dt-window-bg: #000000;
+  --dt-canvas-bg: #000000;
+  --dt-canvas-solid: #161618;
+  --dt-sidebar-bg: rgba(22, 22, 25, 0.9);
+  --dt-inspector-bg: rgba(22, 22, 25, 0.92);
+  --dt-dock-bg: rgba(28, 28, 32, 0.94);
+  --dt-titlebar-bg: transparent;
+  --dt-hairline: rgba(255, 255, 255, 0.11);
+  --dt-glass-sidebar-bg: var(--dt-sidebar-bg);
+  --dt-glass-inspector-bg: var(--dt-inspector-bg);
+  --dt-glass-dock-bg: var(--dt-dock-bg);
+  --dt-glass-card-bg: rgba(28, 28, 32, 0.92);
+  --dt-glass-card-hover: rgba(40, 40, 45, 0.95);
+  --dt-glass-popover-bg: rgba(26, 26, 30, 0.97);
+  --dt-glass-pill-bg: rgba(255, 255, 255, 0.08);
+  --dt-glass-border: rgba(255, 255, 255, 0.1);
+  --dt-glass-hairline: rgba(255, 255, 255, 0.085);
+  --dt-glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --dt-dock-shadow: 0 18px 46px rgba(0, 0, 0, 0.56), 0 4px 16px rgba(0, 0, 0, 0.3);
+  --dt-card-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
+  --dt-hover-row: rgba(255, 255, 255, 0.06);
+  --dt-selected-row: rgba(255, 77, 109, 0.16);
+  --dt-ambient-opacity: 0.11;
+  --dt-scrollbar-thumb: rgba(255, 255, 255, 0.16);
+  --dt-scrollbar-thumb-hover: rgba(255, 255, 255, 0.34);
+
+  --bg-canvas: #000000;
+  --bg-grouped: #111114;
+  --bg-card: rgba(28, 28, 31, 0.94);
+  --bg-subtle: rgba(255, 255, 255, 0.08);
+  --text-primary: #f5f5f7;
+  --text-secondary: #b8b8bf;
+  --text-tertiary: #8e8e93;
+  --hairline: rgba(255, 255, 255, 0.12);
+  --seg-thumb-bg: rgba(255, 255, 255, 0.16);
+  --avatar-ring-border: rgba(255, 255, 255, 0.22);
+  --glass-bg: rgba(24, 24, 27, 0.9);
+  --glass-border: rgba(255, 255, 255, 0.13);
+  --pill-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.34);
+  --tone-info-bg: rgba(255, 77, 109, 0.14);
+  --tone-info-fg: #ff8098;
+
+  --ml-hero-border: rgba(255, 77, 109, 0.18);
+  --ml-hero-pill-bg: rgba(255, 77, 109, 0.13);
+  --ml-hero-pill-fg: #ff8ea2;
+  --ml-hero-pill-border: rgba(255, 77, 109, 0.22);
+  --ml-hero-btn-sec-bg: rgba(255, 77, 109, 0.13);
+  --ml-hero-btn-sec-fg: #ff8ea2;
+  --ml-hero-btn-sec-border: rgba(255, 77, 109, 0.2);
+  --ml-hero-divider: rgba(255, 77, 109, 0.16);
+  --ml-about-meta-bg: rgba(255, 77, 109, 0.13);
+  --ml-about-meta-fg: #ff8ea2;
+
+  --lg-capsule-bg: linear-gradient(180deg, rgba(32, 32, 36, 0.96) 0%, rgba(20, 20, 23, 0.95) 100%) !important;
+  --lg-surface-bg: linear-gradient(155deg, rgba(32, 32, 36, 0.96) 0%, rgba(20, 20, 23, 0.95) 100%) !important;
+  --lg-sheet-bg: #141416 !important;
+  --sticky-glass-bg: rgba(14, 14, 16, 0.94) !important;
+  --lg-refract-bg: linear-gradient(180deg, rgba(30, 30, 34, 0.97) 0%, rgba(19, 19, 22, 0.96) 100%) !important;
+  --lg-refract-droplet-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.08) 100%) !important;
+  --lg-active-pill: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.1) 100%) !important;
+  --lg-active-pill-border: rgba(255, 255, 255, 0.14) !important;
+  --lg-specular: inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
+  --lg-outer-ring: 0 0 0 0.5px rgba(255, 255, 255, 0.07) !important;
+}
