@@ -196,7 +196,7 @@ async function onRefreshProfile() {
 
       <!-- Apple ID Minimalist Editorial Profile Banner (Zero Gaudy Colored Boxes!) -->
       <section
-        class="relative overflow-hidden rounded-[16px] bg-[var(--dt-glass-card-bg)] border border-[var(--dt-panel-border)]"
+        class="dt-grouped-card relative"
         data-replay-identity-hero
       >
         <div
@@ -319,12 +319,12 @@ async function onRefreshProfile() {
           </div>
 
           <div class="dt-replay-monthly min-w-0">
-            <MonthlyListeningReport />
+            <MonthlyListeningReport variant="narrative" />
           </div>
 
           <section
             v-if="stats.topSongs.length > 0"
-            class="rounded-[16px] bg-[var(--dt-glass-card-bg)] border border-[var(--dt-panel-border)] overflow-hidden"
+            class="dt-grouped-card"
             data-replay-top-tracks
           >
             <div class="px-5 py-4 border-b border-[var(--dt-hairline)] flex items-baseline justify-between gap-2">
@@ -379,7 +379,7 @@ async function onRefreshProfile() {
           <!-- VIP Entitlements — Clean Apple Grouped Inset Rows -->
           <section
             v-if="active && vipMatrix.length > 0"
-            class="rounded-[16px] bg-[var(--dt-glass-card-bg)] border border-[var(--dt-panel-border)] overflow-hidden"
+            class="dt-grouped-card"
             data-replay-vip-list
           >
             <div class="px-5 py-3.5 border-b border-[var(--dt-hairline)]">
@@ -421,7 +421,7 @@ async function onRefreshProfile() {
           </section>
 
           <!-- Multi-Account Security Vault -->
-          <section class="dt-replay-accounts rounded-[16px] bg-[var(--dt-glass-card-bg)] border border-[var(--dt-panel-border)] overflow-hidden">
+          <section class="dt-replay-accounts dt-grouped-card">
             <div class="px-5 py-3.5 border-b border-[var(--dt-hairline)] flex items-center justify-between gap-2">
               <div>
                 <h2 class="text-[13.5px] font-semibold text-[var(--text-primary)] m-0">

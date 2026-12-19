@@ -548,7 +548,7 @@ describe('MELUNE Monthly Listening Report', () => {
 
     const desktopReplay = readText('src/desktop/views/DesktopReplayView.vue');
     expect(desktopReplay).toContain("import MonthlyListeningReport from '@/components/MonthlyListeningReport.vue'");
-    expect(desktopReplay).toContain('<MonthlyListeningReport />');
+    expect(desktopReplay).toContain('<MonthlyListeningReport variant="narrative" />');
 
     const keys = [
       'monthly.title',
