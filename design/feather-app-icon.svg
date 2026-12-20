@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFDF8"/>
+      <stop offset="0.55" stop-color="#FAF5EA"/>
+      <stop offset="1" stop-color="#F2E8D6"/>
+    </linearGradient>
+    <linearGradient id="bgEdge" x1="140" y1="120" x2="884" y2="912" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.45" stop-color="#F1E7D4"/>
+      <stop offset="1" stop-color="#E3D4B8"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="330" y1="280" x2="700" y2="790" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#AB7729"/>
+      <stop offset="0.5" stop-color="#946422"/>
+      <stop offset="1" stop-color="#7E541B"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx="330" cy="190" r="660" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.75"/>
+      <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="dockShadow" x="-18%" y="-18%" width="136%" height="148%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#6B4E24" flood-opacity="0.18"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#6B4E24" flood-opacity="0.10"/>
+    </filter>
+    <filter id="lineShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#7A5420" flood-opacity="0.12"/>
+    </filter>
+    <clipPath id="iconClip">
+      <rect x="100" y="100" width="824" height="824" rx="206"/>
+    </clipPath>
+  </defs>
+
+  <!-- Soft macOS-style dock shadow -->
+  <rect x="100" y="100" width="824" height="824" rx="206" fill="#F6EFDF" filter="url(#dockShadow)"/>
+
+  <!-- Warm ivory icon surface -->
+  <rect x="100" y="100" width="824" height="824" rx="206" fill="url(#bg)"/>
+  <g clip-path="url(#iconClip)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#sheen)"/>
+  </g>
+  <!-- Subtle raised rim -->
+  <rect x="104" y="104" width="816" height="816" rx="202" fill="none" stroke="url(#bgEdge)" stroke-width="8"/>
+  <rect x="108" y="108" width="808" height="808" rx="198" fill="none" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="3"/>
+
+  <!-- Feather + music note mark: warm ivory / deep gold -->
+  <g
+    fill="none"
+    stroke="url(#gold)"
+    stroke-width="20"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    filter="url(#lineShadow)"
+  >
+    <!-- Open note-head loop at lower left -->
+    <path d="M 436 722 C 416 690 372 680 334 698 C 292 718 276 760 300 790 C 324 820 376 812 408 778 C 424 762 432 742 436 722 Z"/>
+
+    <!-- Quill shaft rising from the note head to the tip -->
+    <path d="M 436 722 C 456 634 496 552 552 480 C 598 422 642 356 672 296"/>
+
+    <!-- Left feather contour -->
+    <path d="M 420 664 C 390 604 402 536 438 476 C 478 410 558 352 672 296"/>
+
+    <!-- Right feather / flame contour -->
+    <path d="M 672 296 C 676 370 668 432 642 486 C 676 462 710 480 724 520 C 738 562 716 610 674 636 C 644 654 608 668 566 676"/>
+  </g>
+
+  <!-- Small warm glint on the tip -->
+  <circle cx="672" cy="296" r="10" fill="#B98335" opacity="0.96"/>
+</svg>

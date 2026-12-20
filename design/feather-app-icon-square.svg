@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="512" y1="0" x2="512" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFDF8"/>
+      <stop offset="0.55" stop-color="#FAF5EA"/>
+      <stop offset="1" stop-color="#F2E8D6"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="330" y1="280" x2="700" y2="790" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#AB7729"/>
+      <stop offset="0.5" stop-color="#946422"/>
+      <stop offset="1" stop-color="#7E541B"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx="330" cy="140" r="760" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="lineShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#7A5420" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+
+  <!-- Full-bleed warm ivory surface for generating the macOS squircle mask -->
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#sheen)"/>
+
+  <g
+    fill="none"
+    stroke="url(#gold)"
+    stroke-width="20"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    filter="url(#lineShadow)"
+  >
+    <path d="M 436 722 C 416 690 372 680 334 698 C 292 718 276 760 300 790 C 324 820 376 812 408 778 C 424 762 432 742 436 722 Z"/>
+    <path d="M 436 722 C 456 634 496 552 552 480 C 598 422 642 356 672 296"/>
+    <path d="M 420 664 C 390 604 402 536 438 476 C 478 410 558 352 672 296"/>
+    <path d="M 672 296 C 676 370 668 432 642 486 C 676 462 710 480 724 520 C 738 562 716 610 674 636 C 644 654 608 668 566 676"/>
+  </g>
+
+  <circle cx="672" cy="296" r="10" fill="#B98335" opacity="0.96"/>
+</svg>

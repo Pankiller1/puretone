@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "MELUNE",
+  "productName": "Feather",
   "version": "2.8.5",
   "identifier": "com.xhd2005.puretone",
   "build": {
@@ -15,7 +15,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "弥音 · MELUNE",
+        "title": "Feather",
         "width": 1320,
         "height": 840,
         "minWidth": 980,
