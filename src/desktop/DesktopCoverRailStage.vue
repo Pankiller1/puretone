@@ -689,6 +689,7 @@ onUnmounted(() => {
           :data-rail-index="slot.index"
           class="cr-slot"
           :style="{
+            '--cr-card-size': `${cardSizePx}px`,
             width: `${cardSizePx}px`,
             height: `${cardSizePx}px`,
             marginLeft: `${-cardSizePx * 0.5}px`,
@@ -928,46 +929,58 @@ onUnmounted(() => {
 
 .cr-cover-lyrics {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   z-index: 1;
-  padding: 64px 18px 16px;
+  padding: 24px 22px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  text-align: left;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0) 0%,
-    rgba(0, 0, 0, 0.58) 48%,
-    rgba(0, 0, 0, 0.84) 100%
-  );
+  background:
+    radial-gradient(
+      circle at 50% 48%,
+      rgba(0, 0, 0, 0.52) 0%,
+      rgba(0, 0, 0, 0.38) 46%,
+      rgba(0, 0, 0, 0.1) 78%,
+      rgba(0, 0, 0, 0) 100%
+    ),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.28) 100%);
 }
 
 .cr-cover-lyric-current {
-  color: rgba(255, 255, 255, 0.96);
-  font-size: 15px;
-  line-height: 1.3;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+  width: 100%;
+  color: #ffffff;
+  font-size: max(18px, calc(var(--cr-card-size, 300px) * 0.085));
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-shadow:
+    0 2px 18px rgba(0, 0, 0, 0.72),
+    0 1px 4px rgba(0, 0, 0, 0.6);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.cr-cover-lyric-next {
+  width: 100%;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: max(13px, calc(var(--cr-card-size, 300px) * 0.054));
+  line-height: 1.35;
+  font-weight: 500;
+  text-shadow:
+    0 1px 12px rgba(0, 0, 0, 0.68),
+    0 1px 3px rgba(0, 0, 0, 0.5);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-
-.cr-cover-lyric-next {
-  color: rgba(255, 255, 255, 0.62);
-  font-size: 12.5px;
-  line-height: 1.3;
-  font-weight: 500;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  word-break: break-word;
 }
 
 .cr-playing-pill {

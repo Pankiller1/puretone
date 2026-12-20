@@ -1568,16 +1568,16 @@ fn setup_macos_native_menu(app: &AppHandle) -> Result<(), Box<dyn std::error::Er
     let prefs_item = MenuItemBuilder::with_id("mac_preferences", "偏好设置…")
         .accelerator("CmdOrCtrl+,")
         .build(app)?;
-    let app_submenu = SubmenuBuilder::new(app, "Feather")
-        .item(&PredefinedMenuItem::about(app, Some("关于 Feather"), None)?)
+    let app_submenu = SubmenuBuilder::new(app, "MELUNE")
+        .item(&PredefinedMenuItem::about(app, Some("关于弥音 · MELUNE"), None)?)
         .separator()
         .item(&prefs_item)
         .separator()
-        .item(&PredefinedMenuItem::hide(app, Some("隐藏 Feather"))?)
+        .item(&PredefinedMenuItem::hide(app, Some("隐藏弥音"))?)
         .item(&PredefinedMenuItem::hide_others(app, Some("隐藏其他"))?)
         .item(&PredefinedMenuItem::show_all(app, Some("全部显示"))?)
         .separator()
-        .item(&PredefinedMenuItem::quit(app, Some("退出 Feather"))?)
+        .item(&PredefinedMenuItem::quit(app, Some("退出弥音"))?)
         .build()?;
 
     let edit_submenu = SubmenuBuilder::new(app, "编辑")
@@ -1666,7 +1666,7 @@ fn setup_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     // Custom Apple Liquid Glass Tray Console Popup (replaces ugly Win32 dark TrackPopupMenu):
     // Left-click restores/focuses the main window; Right-click opens our floating glass console!
     let mut builder = TrayIconBuilder::with_id("melune-tray")
-        .tooltip("Feather")
+        .tooltip("弥音 · MELUNE")
         .on_tray_icon_event(|tray, event| match event {
             TrayIconEvent::Click {
                 button: MouseButton::Left,

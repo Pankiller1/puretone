@@ -314,7 +314,7 @@ function buildMacosHigIcon1024(src) {
 }
 
 /**
- * Extracts crisp monochrome black silhouette of the Feather deep-gold line mark
+ * Extracts crisp monochrome black silhouette of the MELUNE crescent musical note
  * on 100% transparent background for macOS Menu Bar `icon_as_template(true)` (44x44@2x).
  */
 function buildMacosTrayTemplate44(src) {
@@ -325,7 +325,7 @@ function buildMacosTrayTemplate44(src) {
   let maxX = 0;
   let maxY = 0;
 
-  // Center region only (avoid outer rim/shadow)
+  // Center region only (avoid bright top rim of squircle)
   const pad = Math.round(S * 0.14);
   for (let y = pad; y < S - pad; y += 1) {
     for (let x = pad; x < S - pad; x += 1) {
@@ -335,13 +335,13 @@ function buildMacosTrayTemplate44(src) {
       const b = src.data[idx + 2];
       const a = src.data[idx + 3];
       if (a < 180) continue;
-      // Feather mark pixels are deep gold: warm chroma with a much lower blue channel
-      // than the warm-ivory background (whose r-b difference stays below ~30).
-      const goldDiff = r - b;
-      const goldMid = g - b;
+      const maxC = Math.max(r, g, b);
+      const minC = Math.min(r, g, b);
+      const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
       const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-      if (goldDiff > 34 && goldMid > 12 && luma < 235) {
-        const cov = Math.max(0, Math.min(1, (goldDiff - 30) / 68));
+      // White crescent note pixels have high luminance & low blue saturation
+      if (luma > 165 && sat < 0.32) {
+        const cov = Math.max(0, Math.min(1, (luma - 165) / 60));
         mask[idx] = 0;
         mask[idx + 1] = 0;
         mask[idx + 2] = 0;

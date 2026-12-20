@@ -47,6 +47,15 @@ describe('Cover rail lyric overlay', () => {
     expect(code).toContain('activeLyricPair.current');
     expect(code).toContain('activeLyricPair.next');
     expect(code).toContain('.cr-cover-lyrics');
+    // Centered, large lyric treatment over the middle of the cover.
+    expect(code).toContain('--cr-card-size');
+    expect(code).toContain('inset: 0;');
+    expect(code).toContain('align-items: center;');
+    expect(code).toContain('justify-content: center;');
+    expect(code).toContain('text-align: center;');
+    expect(code).toContain('calc(var(--cr-card-size, 300px) * 0.085)');
+    expect(code).toContain('calc(var(--cr-card-size, 300px) * 0.054)');
+    expect(code).toContain('-webkit-line-clamp: 3;');
     expect(code).not.toContain('v-html');
   });
 });
