@@ -16,6 +16,7 @@ import iconLanguage from '@iconify/icons-tabler/language';
 import iconMusic from '@iconify/icons-tabler/music';
 import iconSparkles from '@iconify/icons-tabler/sparkles';
 import iconPhoto from '@iconify/icons-tabler/photo';
+import iconCheck from '@iconify/icons-tabler/check';
 import { useDecodedCover } from '@/composables/useDecodedCover';
 import { usePlayerStore } from '@/stores/player';
 import { useSettingsStore } from '@/stores/settings';
@@ -51,6 +52,7 @@ const { displayedCoverUrl } = useDecodedCover(() => player.currentSong?.coverUrl
 const hudVisible = ref(true);
 const stageAudioFxOpen = ref(false);
 const stageLyricAppearanceOpen = ref(false);
+const stageModeMenuOpen = ref(false);
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
 // 60fps interpolated timeline + full pointer drag scrubbing
@@ -74,9 +76,9 @@ function wakeHud() {
   hudVisible.value = true;
   clearIdleTimer();
   if (!desktop.immersiveOpen) return;
-  if (stageLyricAppearanceOpen.value || stageAudioFxOpen.value) return;
+  if (stageLyricAppearanceOpen.value || stageAudioFxOpen.value || stageModeMenuOpen.value) return;
   idleTimer = setTimeout(() => {
-    if (!stageLyricAppearanceOpen.value && !stageAudioFxOpen.value) {
+    if (!stageLyricAppearanceOpen.value && !stageAudioFxOpen.value && !stageModeMenuOpen.value) {
       hudVisible.value = false;
     }
   }, 3000);
@@ -133,6 +135,7 @@ watch(
       stopClockLoop();
       hudVisible.value = true;
       stageAudioFxOpen.value = false;
+      stageModeMenuOpen.value = false;
     }
   },
   { immediate: true },
@@ -150,6 +153,12 @@ watch(
 function onStageEscapeCapture(e: KeyboardEvent) {
   if (e.key !== 'Escape' || !desktop.immersiveOpen) return;
   if (ui.lyricPosterSong) return; // Let DesktopShell/ui.closeTopOverlay close the higher z-[145] Lyric Poster first!
+  if (stageModeMenuOpen.value) {
+    stageModeMenuOpen.value = false;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    return;
+  }
   if (stageAudioFxOpen.value) {
     stageAudioFxOpen.value = false;
     e.stopImmediatePropagation();
@@ -185,6 +194,26 @@ const stageModes = computed<Array<{ id: DesktopImmersiveMode; label: string }>>(
   { id: 'vinyl', label: '黑胶舞台' },
   { id: 'covers', label: t('desktop.stage.modeCovers') },
 ]);
+const activeStageModeLabel = computed(
+  () => stageModes.value.find((mode) => mode.id === desktop.immersiveMode)?.label || stageModes.value[0]?.label || '',
+);
+function toggleStageModeMenu() {
+  stageModeMenuOpen.value = !stageModeMenuOpen.value;
+  stageAudioFxOpen.value = false;
+  stageLyricAppearanceOpen.value = false;
+  wakeHud();
+}
+function selectStageMode(mode: DesktopImmersiveMode) {
+  desktop.immersiveMode = mode;
+  stageModeMenuOpen.value = false;
+  wakeHud();
+}
+watch(
+  () => desktop.immersiveMode,
+  () => {
+    stageModeMenuOpen.value = false;
+  },
+);
 
 const currentTrackOffsetKey = computed(() => {
   const s = player.currentSong;
@@ -539,6 +568,7 @@ function onScrubCancel() {
         wakeHud();
         stageAudioFxOpen = false;
         stageLyricAppearanceOpen = false;
+        stageModeMenuOpen = false;
       "
     >
       <FluidCoverBackground
@@ -568,22 +598,60 @@ function onScrubCancel() {
           <span>{{ t('desktop.stage.collapse') }}</span>
         </button>
 
-        <div class="p-1 rounded-full bg-white/10 border border-white/16 backdrop-blur-xl flex items-center gap-1 shadow-lg">
+        <div class="relative" @mousedown.stop @click.stop>
           <button
-            v-for="mode in stageModes"
-            :key="mode.id"
             type="button"
-            class="h-7.5 px-4 rounded-full border-0 text-[12.5px] font-semibold transition-all cursor-pointer"
+            class="h-9 px-4 rounded-full border backdrop-blur-xl text-white text-[13px] font-semibold flex items-center gap-2 cursor-pointer transition-all dt-spring-press"
             :class="
-              desktop.immersiveMode === mode.id
-                ? 'bg-white text-[#10131e] shadow-sm'
-                : 'bg-transparent text-white/76 hover:text-white'
+              stageModeMenuOpen
+                ? 'border-white/35 bg-white/22 shadow-lg'
+                : 'border-white/16 bg-white/10 hover:bg-white/18'
             "
-            :data-stage-mode-btn="mode.id"
-            @click="desktop.immersiveMode = mode.id"
+            aria-haspopup="listbox"
+            :aria-expanded="stageModeMenuOpen"
+            data-stage-mode-trigger
+            @click="toggleStageModeMenu"
           >
-            {{ mode.label }}
+            <span>{{ activeStageModeLabel }}</span>
+            <Icon
+              :icon="iconChevronDown"
+              class="w-3.5 h-3.5 transition-transform duration-200"
+              :class="{ 'rotate-180': stageModeMenuOpen }"
+            />
           </button>
+
+          <Transition name="dt-popover">
+            <div
+              v-if="stageModeMenuOpen"
+              class="absolute left-1/2 top-[46px] -translate-x-1/2 z-[60] w-[190px] max-h-[min(420px,calc(100vh-120px))] overflow-y-auto p-1.5 rounded-[16px] border border-white/18 bg-[#12141c]/94 backdrop-blur-2xl shadow-2xl flex flex-col gap-0.5"
+              role="listbox"
+              data-stage-mode-menu
+            >
+              <button
+                v-for="mode in stageModes"
+                :key="mode.id"
+                type="button"
+                role="option"
+                class="w-full h-9 px-3 rounded-[11px] border-0 flex items-center justify-between gap-2 text-left text-[12.5px] font-semibold cursor-pointer transition-colors"
+                :class="
+                  desktop.immersiveMode === mode.id
+                    ? 'bg-white text-[#10131e] shadow-sm'
+                    : 'bg-transparent text-white/78 hover:bg-white/12 hover:text-white'
+                "
+                :aria-selected="desktop.immersiveMode === mode.id"
+                :data-stage-mode-btn="mode.id"
+                :data-stage-mode-option="mode.id"
+                @click="selectStageMode(mode.id)"
+              >
+                <span class="truncate">{{ mode.label }}</span>
+                <Icon
+                  v-if="desktop.immersiveMode === mode.id"
+                  :icon="iconCheck"
+                  class="w-3.5 h-3.5 shrink-0"
+                />
+              </button>
+            </div>
+          </Transition>
         </div>
 
         <div class="flex items-center gap-2">

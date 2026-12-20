@@ -152,7 +152,25 @@ describe('Desktop macOS Cover Gallery (Cover Rail) Immersive Stage Mode', () => 
     expect(code).toContain(':data-rail-queue-index="slot.queueIndex"');
   });
 
-  it('5. Player store exposes queue-index playback that preserves queue order and shuffle mode', () => {
+  it('5. Immersive stage mode selector is a click-to-expand menu that scales to future modes', () => {
+    const src = readText('src/desktop/DesktopImmersiveStage.vue');
+    expect(src).toContain('stageModeMenuOpen');
+    expect(src).toContain('toggleStageModeMenu');
+    expect(src).toContain('selectStageMode');
+    expect(src).toContain('activeStageModeLabel');
+    expect(src).toContain('data-stage-mode-trigger');
+    expect(src).toContain('data-stage-mode-menu');
+    expect(src).toContain('data-stage-mode-option');
+    expect(src).toContain('aria-haspopup="listbox"');
+    expect(src).toContain(':aria-expanded="stageModeMenuOpen"');
+    expect(src).toContain('max-h-[min(420px,calc(100vh-120px))] overflow-y-auto');
+    expect(src).toContain("@click=\"selectStageMode(mode.id)\"");
+    // Menu closes on Escape and when clicking elsewhere in the stage HUD.
+    expect(src).toContain('if (stageModeMenuOpen.value)');
+    expect(src).toContain('stageModeMenuOpen = false;');
+  });
+
+  it('6. Player store exposes queue-index playback that preserves queue order and shuffle mode', () => {
     const playerSrc = readText('src/stores/player.ts');
     expect(playerSrc).toContain('async function playQueueIndex(');
     expect(playerSrc).toContain('playQueueIndex,');
