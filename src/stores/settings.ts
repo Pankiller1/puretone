@@ -51,7 +51,7 @@ export {
 };
 
 export type AppearanceMode = 'system' | 'light' | 'dark';
-export type AccentThemeMode = 'dynamic' | 'classic-red' | 'apple-red' | 'apple-music-red-white';
+export type AccentThemeMode = 'dynamic' | 'apple-music-red' | 'moonlit-indigo' | 'apple-music-red-white';
 export type DesktopDoubleClickMode = 'play-all' | 'insert-single';
 export type DesktopFontPreset = 'system' | 'pingfang' | 'source-han' | 'harmony' | 'lxgw';
 export type AppLocale = 'system' | 'zh-CN' | 'zh-TW' | 'en';
@@ -241,7 +241,16 @@ const DEFAULTS: PersistedSettings = {
 };
 
 export function sanitizeAccentThemeMode(raw: unknown): AccentThemeMode {
-  if (raw === 'classic-red' || raw === 'apple-red' || raw === 'apple-music-red-white') return raw;
+  if (raw === 'classic-red') return 'apple-music-red';
+  if (raw === 'apple-red') return 'moonlit-indigo';
+  if (
+    raw === 'dynamic' ||
+    raw === 'apple-music-red' ||
+    raw === 'moonlit-indigo' ||
+    raw === 'apple-music-red-white'
+  ) {
+    return raw;
+  }
   return 'dynamic';
 }
 

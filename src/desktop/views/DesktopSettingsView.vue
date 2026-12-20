@@ -283,7 +283,7 @@ const accentOptions = computed(() => [
     dotStyle: 'background: conic-gradient(from 45deg, #3456be, #fa2d48, #34d399, #f59e0b, #3456be)',
   },
   {
-    id: 'classic-red' as AccentThemeMode,
+    id: 'apple-music-red' as AccentThemeMode,
     label: t('desktop.settings.accentAppleRed'),
     dotStyle: 'background: #FA2D48',
   },
@@ -293,7 +293,7 @@ const accentOptions = computed(() => [
     dotStyle: 'background: linear-gradient(135deg, #ffffff 0 48%, #E60012 48% 100%)',
   },
   {
-    id: 'apple-red' as AccentThemeMode,
+    id: 'moonlit-indigo' as AccentThemeMode,
     label: t('desktop.settings.accentMoonlit'),
     dotStyle: 'background: #3456BE',
   },

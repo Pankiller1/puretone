@@ -291,9 +291,9 @@ function buildDesktopLyricsPayload(): DesktopLyricsSyncPayload {
   const offsetMs = trackKey ? settings.getLyricOffset(trackKey) : 0;
   const posMs = player.getInterpolatedTimeMs() + offsetMs;
   const accentColor =
-    settings.accentMode === 'classic-red' || settings.accentMode === 'apple-music-red-white'
+    settings.accentMode === 'apple-music-red' || settings.accentMode === 'apple-music-red-white'
       ? APPLE_MUSIC_RED_WHITE_ACCENT.dark
-      : settings.accentMode === 'apple-red'
+      : settings.accentMode === 'moonlit-indigo'
         ? '#6b96ff'
         : player.palette?.accentDark || '#ff4d6d';
 
@@ -719,9 +719,9 @@ function pushTrayMenuSnapshot() {
   const isDark =
     typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true;
   const accentColor =
-    settings.accentMode === 'classic-red' || settings.accentMode === 'apple-music-red-white'
+    settings.accentMode === 'apple-music-red' || settings.accentMode === 'apple-music-red-white'
       ? APPLE_MUSIC_RED_WHITE_ACCENT.light
-      : settings.accentMode === 'apple-red'
+      : settings.accentMode === 'moonlit-indigo'
         ? '#6b96ff'
         : player.palette?.accentDark || '#fa2d48';
   const payload: TrayMenuSyncPayload = {

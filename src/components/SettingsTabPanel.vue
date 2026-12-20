@@ -169,7 +169,7 @@ const appearanceOptions = computed<Array<{ id: AppearanceMode; label: string }>>
 
 const accentOptions = computed<Array<{ id: AccentThemeMode; label: string }>>(() => [
   { id: 'dynamic', label: t('settings.ac.dynamic') },
-  { id: 'apple-red', label: t('settings.ac.red') },
+  { id: 'moonlit-indigo', label: t('settings.ac.red') },
 ]);
 
 const glassPresetOptions = computed<Array<{ id: LiquidGlassPreset; label: string }>>(() => [

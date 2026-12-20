@@ -100,8 +100,8 @@ const tvBatteryIgnored = ref(true);
 
 const tvAccentChoices: Array<{ id: AccentThemeMode; label: string; swatch: string }> = [
   { id: 'dynamic', label: '封面动态取色', swatch: 'linear-gradient(135deg, #3456be, #fa2d48)' },
-  { id: 'apple-red', label: '弥音静谧蓝', swatch: '#3456be' },
-  { id: 'classic-red', label: 'Apple 魅红', swatch: '#fa2d48' },
+  { id: 'moonlit-indigo', label: '弥音静谧蓝', swatch: '#3456be' },
+  { id: 'apple-music-red', label: 'Apple 魅红', swatch: '#fa2d48' },
 ];
 
 function updateTvClock() {

@@ -772,10 +772,10 @@ export const usePlayerStore = defineStore('player', () => {
     if (isAppleMusicRedWhite) {
       lightHex = APPLE_MUSIC_RED_WHITE_ACCENT.light;
       darkHex = APPLE_MUSIC_RED_WHITE_ACCENT.dark;
-    } else if (mode === 'classic-red') {
+    } else if (mode === 'apple-music-red') {
       lightHex = '#fa2d48';
       darkHex = '#ff4d6d';
-    } else if (mode === 'apple-red') {
+    } else if (mode === 'moonlit-indigo') {
       lightHex = DEFAULT_APPLE_PALETTE.accentLight;
       darkHex = DEFAULT_APPLE_PALETTE.accentDark;
     }

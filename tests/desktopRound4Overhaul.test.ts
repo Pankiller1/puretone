@@ -94,18 +94,18 @@ describe('Round 4 PC Desktop Overhaul Verification', () => {
     expect(desktopPlaylistView).toContain('DesktopSongTable');
   });
 
-  it('fixes the 3-way accent color mapping between classic-red (#FA2D48) and apple-red (#3456BE)', () => {
+  it('maps canonical accent modes and migrates legacy classic-red / apple-red values', () => {
     const playerTs = readProjectFile('src/stores/player.ts');
     const settingsView = readProjectFile('src/desktop/views/DesktopSettingsView.vue');
     const messages = readProjectFile('src/i18n/messages.ts');
 
-    expect(playerTs).toContain("mode === 'classic-red'");
+    expect(playerTs).toContain("mode === 'apple-music-red'");
     expect(playerTs).toContain('#fa2d48');
-    expect(playerTs).toContain("mode === 'apple-red'");
+    expect(playerTs).toContain("mode === 'moonlit-indigo'");
     expect(playerTs).toContain('DEFAULT_APPLE_PALETTE');
 
-    expect(settingsView).toContain("id: 'classic-red'");
-    expect(settingsView).toContain("id: 'apple-red'");
+    expect(settingsView).toContain("id: 'apple-music-red'");
+    expect(settingsView).toContain("id: 'moonlit-indigo'");
     expect(settingsView).toContain('#FA2D48');
     expect(settingsView).toContain('#3456BE');
     expect(messages).toContain("'desktop.settings.accentMoonlit'");
