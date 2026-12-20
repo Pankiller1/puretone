@@ -945,6 +945,21 @@ export const useSettingsStore = defineStore('settings', () => {
             ),
           )
         : {};
+    desktopHiddenSidebarItems.value = Array.isArray(saved.desktopHiddenSidebarItems)
+      ? Array.from(
+          new Set(
+            saved.desktopHiddenSidebarItems
+              .map((id) => String(id || '').trim())
+              .filter((id) => Boolean(id) && id !== 'home' && id !== 'library'),
+          ),
+        )
+      : [];
+    desktopPinnedPluginIds.value = Array.isArray(saved.desktopPinnedPluginIds)
+      ? Array.from(new Set(saved.desktopPinnedPluginIds.map((id) => String(id || '').trim()).filter(Boolean)))
+      : [];
+    desktopUnpinnedPluginIds.value = Array.isArray(saved.desktopUnpinnedPluginIds)
+      ? Array.from(new Set(saved.desktopUnpinnedPluginIds.map((id) => String(id || '').trim()).filter(Boolean)))
+      : [];
     const alreadyMigratedPhoneHostV285 = saved.connectPhoneHostMigratedV285 === true;
     connectPhoneHostMigratedV285.value = true;
     connectAllowControlled.value =
@@ -1094,6 +1109,9 @@ export const useSettingsStore = defineStore('settings', () => {
       desktopImmersiveKeepScreenOn,
       macosMenuBarLyrics,
       desktopCustomShortcuts,
+      desktopHiddenSidebarItems,
+      desktopPinnedPluginIds,
+      desktopUnpinnedPluginIds,
       connectAllowControlled,
       connectExclusivePlayback,
       connectContinuePromptEnabled,
