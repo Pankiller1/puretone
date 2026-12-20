@@ -10,6 +10,7 @@ import { usePlayerStore } from '@/stores/player';
 import { useI18n } from '@/i18n';
 import { echoSystem } from '@/native/echoSystem';
 import { stepCriticallyDampedSpring } from '@/utils/heroMorph';
+import { getActiveLyricPair } from '@/utils/lyricPair';
 import {
   COVER_RAIL_PITCH_RATIO,
   applyCoverRailOverscroll,
@@ -103,6 +104,17 @@ const progressRatio = computed(() => {
   if (scrubbing.value && isFocusedCurrent.value) return scrubRatio.value;
   if (!isFocusedCurrent.value || durationMs.value <= 0) return 0;
   return Math.max(0, Math.min(1, displayedCurrentMs.value / durationMs.value));
+});
+
+const activeLyricPair = computed(() => {
+  if (!isFocusedCurrent.value) return null;
+  const lines = player.lyrics?.lines || [];
+  if (!lines.length) return null;
+  const positionMs =
+    scrubbing.value && isFocusedCurrent.value
+      ? Math.round(scrubRatio.value * durationMs.value)
+      : displayedCurrentMs.value;
+  return getActiveLyricPair(lines, positionMs);
 });
 
 function formatTime(ms: number): string {
@@ -701,6 +713,22 @@ onUnmounted(() => {
               <Icon :icon="iconMusic" class="w-14 h-14 text-white/35" />
             </div>
             <div class="cr-shade" data-rail-shade />
+            <div
+              v-if="slot.index === player.currentIndex && activeLyricPair"
+              class="cr-cover-lyrics"
+              data-cover-rail-lyrics
+            >
+              <div class="cr-cover-lyric-current" data-cover-rail-lyric-current>
+                {{ activeLyricPair.current }}
+              </div>
+              <div
+                v-if="activeLyricPair.next"
+                class="cr-cover-lyric-next"
+                data-cover-rail-lyric-next
+              >
+                {{ activeLyricPair.next }}
+              </div>
+            </div>
             <div class="cr-card-rim" />
           </div>
 
@@ -896,6 +924,50 @@ onUnmounted(() => {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.cr-cover-lyrics {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  padding: 64px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.58) 48%,
+    rgba(0, 0, 0, 0.84) 100%
+  );
+}
+
+.cr-cover-lyric-current {
+  color: rgba(255, 255, 255, 0.96);
+  font-size: 15px;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cr-cover-lyric-next {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 12.5px;
+  line-height: 1.3;
+  font-weight: 500;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cr-playing-pill {
