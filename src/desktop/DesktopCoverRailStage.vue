@@ -35,9 +35,40 @@ const FALLBACK_COLORS = ['#232b42', '#35223e', '#1d3533', '#3d232b', '#272c46', 
 const deckRef = ref<HTMLElement | null>(null);
 const scrubberRef = ref<HTMLElement | null>(null);
 const cardSizePx = ref(300);
-const railWindowCenter = ref(Math.max(0, player.currentIndex));
 const scrubbing = ref(false);
 const scrubRatio = ref(0);
+
+// Cover rail display positions map to queue indices. In shuffle mode the rail
+// follows the active shuffle cycle playback order instead of the raw playlist order.
+const displayOrder = computed<number[]>(() => {
+  const total = player.queue.length;
+  if (!total) return [];
+  const raw = player.playMode === 'shuffle' ? player.shufflePlaybackOrder : [];
+  const seen = new Set<number>();
+  const out: number[] = [];
+  if (Array.isArray(raw) && raw.length) {
+    for (const idx of raw) {
+      if (!Number.isInteger(idx) || idx < 0 || idx >= total || seen.has(idx)) continue;
+      seen.add(idx);
+      out.push(idx);
+    }
+  }
+  for (let i = 0; i < total; i += 1) {
+    if (!seen.has(i)) out.push(i);
+  }
+  return out;
+});
+const displayPositionByQueueIndex = computed(() => {
+  const map = new Map<number, number>();
+  displayOrder.value.forEach((queueIndex, position) => map.set(queueIndex, position));
+  return map;
+});
+const currentDisplayPosition = computed(() => {
+  const mapped = displayPositionByQueueIndex.value.get(player.currentIndex);
+  if (mapped !== undefined) return mapped;
+  return clampCoverRailIndex(player.currentIndex, displayOrder.value.length);
+});
+const railWindowCenter = ref(Math.max(0, currentDisplayPosition.value));
 
 let pitchPx = 300 * COVER_RAIL_PITCH_RATIO;
 
@@ -49,37 +80,44 @@ interface CardDomRefs {
 
 const cardDomByIndex = new Map<number, CardDomRefs>();
 
-const maxIndex = computed(() => Math.max(0, player.queue.length - 1));
+const maxIndex = computed(() => Math.max(0, displayOrder.value.length - 1));
 
 const visibleSlots = computed(() => {
-  const total = player.queue.length;
+  const order = displayOrder.value;
+  const total = order.length;
   if (!total) return [];
   const range = getCoverRailVisibleRange(railWindowCenter.value, total);
   const list: Array<{
-    index: number;
+    position: number;
+    queueIndex: number;
     song: (typeof player.queue)[number];
     fallbackColor: string;
   }> = [];
-  for (let i = range.start; i <= range.end; i += 1) {
-    const song = player.queue[i];
+  for (let position = range.start; position <= range.end; position += 1) {
+    const queueIndex = order[position];
+    const song = player.queue[queueIndex];
     if (!song) continue;
     list.push({
-      index: i,
+      position,
+      queueIndex,
       song,
-      fallbackColor: FALLBACK_COLORS[i % FALLBACK_COLORS.length],
+      fallbackColor: FALLBACK_COLORS[queueIndex % FALLBACK_COLORS.length],
     });
   }
   return list;
 });
 
-const focusedIndex = computed(() => clampCoverRailIndex(railWindowCenter.value, player.queue.length));
+const focusedIndex = computed(() => clampCoverRailIndex(railWindowCenter.value, displayOrder.value.length));
+const focusedQueueIndex = computed(() => displayOrder.value[focusedIndex.value] ?? -1);
 const focusedSong = computed(() => {
   const queue = player.queue;
-  const idx = focusedIndex.value;
+  const idx = focusedQueueIndex.value;
   if (idx >= 0 && idx < queue.length) return queue[idx];
   return player.currentSong;
 });
-const isFocusedCurrent = computed(() => Boolean(focusedSong.value) && focusedIndex.value === player.currentIndex);
+const isFocusedCurrent = computed(
+  () => Boolean(focusedSong.value) && focusedQueueIndex.value === player.currentIndex,
+);
 
 const durationMs = computed(() => {
   const songDuration = Math.max(0, Number(focusedSong.value?.duration || 0) * 1000);
@@ -124,7 +162,7 @@ function formatTime(ms: number): string {
 
 // ---- Imperative GPU transform loop (zero per-frame Vue reactivity) ----
 
-let focusPos = Math.max(0, player.currentIndex);
+let focusPos = Math.max(0, currentDisplayPosition.value);
 let targetIndex: number | null = null;
 let velocity = 0;
 let rafId = 0;
@@ -137,7 +175,7 @@ let dragStartX = 0;
 let dragStartPos = 0;
 let lastDragX = 0;
 let lastDragTime = 0;
-let lastHapticIndex = Math.max(0, player.currentIndex);
+let lastHapticIndex = Math.max(0, currentDisplayPosition.value);
 
 let wheelActive = false;
 let wheelStartPos = 0;
@@ -176,7 +214,7 @@ function applyCardTransforms() {
       entry.shade.style.opacity = transform.shadeOpacity.toFixed(3);
     }
     entry.slot.classList.toggle('is-center', Math.abs(idx - focusPos) < 0.5);
-    entry.slot.classList.toggle('is-playing-card', idx === player.currentIndex);
+    entry.slot.classList.toggle('is-playing-card', idx === currentDisplayPosition.value);
   });
 }
 
@@ -258,7 +296,7 @@ function stepFrame(now: number) {
 }
 
 function syncDetent() {
-  const total = player.queue.length;
+  const total = displayOrder.value.length;
   if (!total) return;
   const rounded = clampCoverRailIndex(focusPos, total);
   if (rounded !== railWindowCenter.value) {
@@ -270,12 +308,13 @@ function syncDetent() {
   }
 }
 
-function commitPlayback(index: number) {
-  const total = player.queue.length;
-  if (index < 0 || index >= total) return;
-  if (index === player.currentIndex) return;
+function commitPlayback(position: number) {
+  const total = displayOrder.value.length;
+  if (position < 0 || position >= total) return;
+  const queueIndex = displayOrder.value[position];
+  if (queueIndex === undefined || queueIndex === player.currentIndex) return;
   echoSystem.haptic('medium');
-  void player.playQueueIndex(index, { autoPlay: true, manualCrossfade: true });
+  void player.playQueueIndex(queueIndex, { autoPlay: true, manualCrossfade: true });
 }
 
 function springToIndex(
@@ -283,7 +322,7 @@ function springToIndex(
   initialVelocity = 0,
   options: { commit?: boolean } = {},
 ) {
-  const total = player.queue.length;
+  const total = displayOrder.value.length;
   if (!total) return;
   const target = clampCoverRailIndex(rawIndex, total);
   targetIndex = target;
@@ -297,8 +336,9 @@ function springToIndex(
 function snapToIndexImmediate(rawIndex: number) {
   stopRaf();
   cancelWheel();
-  focusPos = clampCoverRailIndex(rawIndex, player.queue.length);
-  railWindowCenter.value = clampCoverRailIndex(focusPos, player.queue.length);
+  const total = displayOrder.value.length;
+  focusPos = clampCoverRailIndex(rawIndex, total);
+  railWindowCenter.value = clampCoverRailIndex(focusPos, total);
   lastHapticIndex = railWindowCenter.value;
   dirty = true;
   void nextTick(() => {
@@ -369,21 +409,21 @@ function hitTestCardIndex(clientX: number, clientY: number): number | null {
   return Number.isFinite(idx) ? idx : null;
 }
 
-function handleCardClick(index: number) {
-  const total = player.queue.length;
+function handleCardClick(position: number) {
+  const total = displayOrder.value.length;
   if (!total) return;
   const center = clampCoverRailIndex(focusPos, total);
-  if (index !== center) {
+  if (position !== center) {
     echoSystem.haptic('selection');
-    springToIndex(index, 0, { commit: true });
+    springToIndex(position, 0, { commit: true });
     return;
   }
-  if (index === player.currentIndex) {
+  if (displayOrder.value[position] === player.currentIndex) {
     void player.togglePlay();
     return;
   }
-  commitPlayback(index);
-  springToIndex(index, 0, { commit: false });
+  commitPlayback(position);
+  springToIndex(position, 0, { commit: false });
 }
 
 function finishPointer(e: PointerEvent, cancelled: boolean) {
@@ -483,8 +523,9 @@ function onKeyDown(e: KeyboardEvent) {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  const base = targetIndex !== null ? targetIndex : clampCoverRailIndex(focusPos, player.queue.length);
-  const next = clampCoverRailIndex(base + (e.key === 'ArrowRight' ? 1 : -1), player.queue.length);
+  const total = displayOrder.value.length;
+  const base = targetIndex !== null ? targetIndex : clampCoverRailIndex(focusPos, total);
+  const next = clampCoverRailIndex(base + (e.key === 'ArrowRight' ? 1 : -1), total);
   if (next === base) {
     if (Math.abs(focusPos - next) > 0.001) {
       springToIndex(next, 0, { commit: false });
@@ -538,16 +579,18 @@ function onScrubCancel() {
 // ---- Transport actions ----
 
 function onPrimaryPlay() {
-  const total = player.queue.length;
+  const total = displayOrder.value.length;
   if (!total) return;
   if (isFocusedCurrent.value) {
     void player.togglePlay();
     return;
   }
-  const index = clampCoverRailIndex(focusedIndex.value, total);
+  const position = clampCoverRailIndex(focusedIndex.value, total);
+  const queueIndex = displayOrder.value[position];
+  if (queueIndex === undefined) return;
   echoSystem.haptic('medium');
-  void player.playQueueIndex(index, { autoPlay: true, manualCrossfade: true });
-  springToIndex(index, 0, { commit: false });
+  void player.playQueueIndex(queueIndex, { autoPlay: true, manualCrossfade: true });
+  springToIndex(position, 0, { commit: false });
 }
 
 function onPreviousTrack() {
@@ -563,10 +606,10 @@ function onNextTrack() {
 // ---- Lifecycle & external state sync ----
 
 watch(
-  () => player.currentIndex,
-  (nextIdx) => {
-    if (nextIdx < 0 || !player.queue.length) return;
-    const target = clampCoverRailIndex(nextIdx, player.queue.length);
+  [() => player.currentIndex, () => displayOrder.value.join(',')],
+  ([nextIdx]) => {
+    if (nextIdx < 0 || !displayOrder.value.length) return;
+    const target = currentDisplayPosition.value;
     if (!props.active) {
       snapToIndexImmediate(target);
       return;
@@ -625,8 +668,8 @@ watch(
     activePointerId = -1;
     deckRef.value?.classList.remove('is-dragging');
     if (isActive) {
-      const total = player.queue.length;
-      focusPos = total ? clampCoverRailIndex(player.currentIndex, total) : 0;
+      const total = displayOrder.value.length;
+      focusPos = total ? clampCoverRailIndex(currentDisplayPosition.value, total) : 0;
       railWindowCenter.value = focusPos;
       lastHapticIndex = focusPos;
       dirty = true;
@@ -685,8 +728,9 @@ onUnmounted(() => {
       >
         <div
           v-for="slot in visibleSlots"
-          :key="slot.index"
-          :data-rail-index="slot.index"
+          :key="slot.position"
+          :data-rail-index="slot.position"
+          :data-rail-queue-index="slot.queueIndex"
           class="cr-slot"
           :style="{
             '--cr-card-size': `${cardSizePx}px`,
@@ -715,7 +759,7 @@ onUnmounted(() => {
             </div>
             <div class="cr-shade" data-rail-shade />
             <div
-              v-if="slot.index === player.currentIndex && activeLyricPair"
+              v-if="slot.queueIndex === player.currentIndex && activeLyricPair"
               class="cr-cover-lyrics"
               data-cover-rail-lyrics
             >
@@ -734,7 +778,7 @@ onUnmounted(() => {
           </div>
 
           <span
-            v-if="slot.index === player.currentIndex"
+            v-if="slot.queueIndex === player.currentIndex"
             class="cr-playing-pill"
             :class="{ 'is-paused': !player.isPlaying }"
             aria-hidden="true"

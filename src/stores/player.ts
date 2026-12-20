@@ -342,28 +342,53 @@ export const usePlayerStore = defineStore('player', () => {
   const shuffleNextIndexRef = ref(-1);
   // Fisher-Yates shuffle bag: plays every queue entry once before reshuffling.
   let shuffleBag: number[] = [];
-  function resetShuffleBag(anchorIndex = currentIndex.value) {
-    shuffleBag =
-      playMode.value === 'shuffle'
-        ? createShuffleBag(queue.value.length, anchorIndex)
-        : [];
+  let shuffleCycleOrder: number[] = [];
+  // Reactive copy of the current shuffle cycle order (played + current + upcoming),
+  // used by desktop cover rail to display covers in actual shuffle playback order.
+  const shuffleCycleOrderRef = ref<number[]>([]);
+  const shufflePlaybackOrder = computed(() =>
+    playMode.value === 'shuffle' ? shuffleCycleOrderRef.value : [],
+  );
+  function syncShuffleCycleOrderRef() {
+    shuffleCycleOrderRef.value = playMode.value === 'shuffle' ? [...shuffleCycleOrder] : [];
   }
-  function filterValidShuffleBag() {
+  function filterUniqueValidIndices(indices: number[], opts?: { excludeCurrent?: boolean }) {
     const len = queue.value.length;
     const seen = new Set<number>();
     const out: number[] = [];
-    for (const idx of shuffleBag) {
-      if (idx < 0 || idx >= len || idx === currentIndex.value || seen.has(idx)) continue;
+    for (const idx of indices) {
+      if (idx < 0 || idx >= len || seen.has(idx)) continue;
+      if (opts?.excludeCurrent && idx === currentIndex.value) continue;
       seen.add(idx);
       out.push(idx);
     }
-    shuffleBag = out;
+    return out;
+  }
+  function resetShuffleBag(anchorIndex = currentIndex.value) {
+    if (
+      playMode.value === 'shuffle' &&
+      queue.value.length > 0 &&
+      anchorIndex >= 0 &&
+      anchorIndex < queue.value.length
+    ) {
+      shuffleBag = createShuffleBag(queue.value.length, anchorIndex);
+      shuffleCycleOrder = [anchorIndex, ...shuffleBag];
+    } else {
+      shuffleBag = [];
+      shuffleCycleOrder = [];
+    }
+    syncShuffleCycleOrderRef();
+  }
+  function filterValidShuffleBag() {
+    shuffleBag = filterUniqueValidIndices(shuffleBag, { excludeCurrent: true });
   }
   function ensureShuffleBag() {
     if (playMode.value !== 'shuffle') return;
     filterValidShuffleBag();
     if (!shuffleBag.length && queue.value.length > 1) {
       shuffleBag = createShuffleBag(queue.value.length, currentIndex.value);
+      shuffleCycleOrder = [currentIndex.value, ...shuffleBag];
+      syncShuffleCycleOrderRef();
     }
   }
   function consumeShuffleIndex(index: number) {
@@ -373,6 +398,8 @@ export const usePlayerStore = defineStore('player', () => {
   function handleShuffleAfterQueueRemove(removedIndex: number) {
     if (playMode.value !== 'shuffle') return;
     shuffleBag = removeIndexFromShuffleBag(shuffleBag, removedIndex);
+    shuffleCycleOrder = removeIndexFromShuffleBag(shuffleCycleOrder, removedIndex);
+    syncShuffleCycleOrderRef();
     shuffleNextIndexCache = -1;
     shuffleNextIndexRef.value = -1;
   }
@@ -381,6 +408,18 @@ export const usePlayerStore = defineStore('player', () => {
     shuffleBag = shiftShuffleBagForInsert(shuffleBag, insertIndex, 1);
     // A pinned "Play Next" insert is consumed by the pin stack, not the current cycle.
     if (insertedIsPinned) shuffleBag = shuffleBag.filter((idx) => idx !== insertIndex);
+    shuffleCycleOrder = shiftShuffleBagForInsert(shuffleCycleOrder, insertIndex, 1);
+    if (!shuffleCycleOrder.includes(insertIndex)) {
+      if (insertedIsPinned) {
+        const currentPos = shuffleCycleOrder.indexOf(currentIndex.value);
+        if (currentPos >= 0) shuffleCycleOrder.splice(currentPos + 1, 0, insertIndex);
+        else shuffleCycleOrder.push(insertIndex);
+      } else {
+        shuffleCycleOrder.push(insertIndex);
+      }
+    }
+    shuffleCycleOrder = filterUniqueValidIndices(shuffleCycleOrder);
+    syncShuffleCycleOrderRef();
     shuffleNextIndexCache = -1;
     shuffleNextIndexRef.value = -1;
   }
@@ -2776,17 +2815,17 @@ export const usePlayerStore = defineStore('player', () => {
     if (playMode.value === 'shuffle') {
       const newIndexBySong = new Map<Song, number>();
       reordered.forEach((song, idx) => newIndexBySong.set(song, idx));
-      const seen = new Set<number>();
-      shuffleBag = shuffleBag
-        .map((oldIdx) => {
-          const song = previousQueue[oldIdx];
-          return song ? newIndexBySong.get(song) ?? -1 : -1;
-        })
-        .filter((idx) => {
-          if (idx < 0 || idx === currentIndex.value || seen.has(idx)) return false;
-          seen.add(idx);
-          return true;
-        });
+      const remap = (list: number[], excludeCurrent: boolean) =>
+        filterUniqueValidIndices(
+          list.map((oldIdx) => {
+            const song = previousQueue[oldIdx];
+            return song ? newIndexBySong.get(song) ?? -1 : -1;
+          }),
+          { excludeCurrent },
+        );
+      shuffleBag = remap(shuffleBag, true);
+      shuffleCycleOrder = remap(shuffleCycleOrder, false);
+      syncShuffleCycleOrderRef();
     }
     shuffleNextIndexCache = -1;
     shuffleNextIndexRef.value = -1;
@@ -2799,6 +2838,8 @@ export const usePlayerStore = defineStore('player', () => {
     queue.value = [];
     currentIndex.value = -1;
     shuffleBag = [];
+    shuffleCycleOrder = [];
+    syncShuffleCycleOrderRef();
     shuffleNextIndexCache = -1;
     shuffleNextIndexRef.value = -1;
     isPlaying.value = false;
@@ -2819,6 +2860,8 @@ export const usePlayerStore = defineStore('player', () => {
     if (queue.value.length === 0) {
       currentIndex.value = -1;
       shuffleBag = [];
+      shuffleCycleOrder = [];
+      syncShuffleCycleOrderRef();
       void echoPlayer.stop();
       isPlaying.value = false;
     } else if (removingCurrent) {
@@ -3315,6 +3358,7 @@ export const usePlayerStore = defineStore('player', () => {
     currentSong,
     upcomingNextSong,
     playMode,
+    shufflePlaybackOrder,
     fmMode,
     fmPoolId,
     fmStation,

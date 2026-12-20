@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { createPinia, setActivePinia } from 'pinia';
+import { nextTick } from 'vue';
+import { usePlayerStore } from '@/stores/player';
 import {
   createShuffleBag,
   removeIndexFromShuffleBag,
@@ -66,7 +69,34 @@ describe('Shuffle bag (Fisher-Yates) playback order', () => {
     expect(shiftShuffleBagForInsert([0, 2, 4], 2)).toEqual([0, 3, 5]);
   });
 
-  it('5. player store uses the bag instead of fresh Math.random per step and supports Play Next', () => {
+  it('5. player store exposes shuffle cycle order for cover rail', async () => {
+    setActivePinia(createPinia());
+    const player = usePlayerStore();
+    const makeSong = (n: number) => ({
+      id: `order-${n}`,
+      hash: `H${n}`,
+      title: `Song ${n}`,
+      artist: 'Artist',
+      album: 'Album',
+      duration: 200,
+      coverUrl: '',
+    });
+    player.queue = Array.from({ length: 6 }, (_, i) => makeSong(i));
+    player.currentIndex = 3;
+    player.playMode = 'shuffle';
+    await nextTick();
+
+    const order = [...player.shufflePlaybackOrder];
+    expect(order).toHaveLength(6);
+    expect(order[0]).toBe(3);
+    expect([...order].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5]);
+
+    player.playMode = 'sequence';
+    await nextTick();
+    expect(player.shufflePlaybackOrder).toEqual([]);
+  });
+
+  it('6. player store uses the bag instead of fresh Math.random per step and supports Play Next', () => {
     const player = readText('src/stores/player.ts');
     expect(player).toContain('createShuffleBag');
     expect(player).toContain('ensureShuffleBag');

@@ -40,7 +40,7 @@ describe('Cover rail lyric overlay', () => {
     }
     expect(code).toContain('getActiveLyricPair');
     expect(code).toContain('player.lyrics?.lines');
-    expect(code).toContain('slot.index === player.currentIndex && activeLyricPair');
+    expect(code).toContain('slot.queueIndex === player.currentIndex && activeLyricPair');
     expect(code).toContain('data-cover-rail-lyrics');
     expect(code).toContain('data-cover-rail-lyric-current');
     expect(code).toContain('data-cover-rail-lyric-next');

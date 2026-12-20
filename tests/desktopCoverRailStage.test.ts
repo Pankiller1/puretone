@@ -146,6 +146,10 @@ describe('Desktop macOS Cover Gallery (Cover Rail) Immersive Stage Mode', () => 
     expect(code).toContain('player.playQueueIndex');
     expect(code).toContain('ResizeObserver');
     expect(code).toContain('cancelAnimationFrame');
+    // Shuffle mode presents covers in the active shuffle playback cycle order.
+    expect(code).toContain('player.shufflePlaybackOrder');
+    expect(code).toContain('displayOrder');
+    expect(code).toContain(':data-rail-queue-index="slot.queueIndex"');
   });
 
   it('5. Player store exposes queue-index playback that preserves queue order and shuffle mode', () => {
