@@ -26,9 +26,9 @@ describe('Desktop macOS Cover Gallery (Cover Rail) Immersive Stage Mode', () => 
     expect(clampCoverRailIndex(99, 10)).toBe(9);
     expect(clampCoverRailIndex(3, 0)).toBe(0);
 
-    expect(getCoverRailVisibleRange(0, 10)).toEqual({ start: 0, end: 4 });
-    expect(getCoverRailVisibleRange(5, 10)).toEqual({ start: 1, end: 9 });
-    expect(getCoverRailVisibleRange(9, 10)).toEqual({ start: 5, end: 9 });
+    expect(getCoverRailVisibleRange(0, 12)).toEqual({ start: 0, end: 5 });
+    expect(getCoverRailVisibleRange(5, 10)).toEqual({ start: 0, end: 9 });
+    expect(getCoverRailVisibleRange(9, 10)).toEqual({ start: 4, end: 9 });
     expect(getCoverRailVisibleRange(5, 3)).toEqual({ start: 0, end: 2 });
 
     expect(computeCoverRailCardSize(1320, 600)).toBe(330);
@@ -63,22 +63,27 @@ describe('Desktop macOS Cover Gallery (Cover Rail) Immersive Stage Mode', () => 
     expect(left2.ty).toBe(18);
     expect(left2.scale).toBeCloseTo(0.74, 5);
     expect(left2.rotateYDeg).toBe(17);
-    expect(left2.opacity).toBeCloseTo(0.92, 5);
+    expect(left2.opacity).toBeCloseTo(0.95, 5);
     expect(left2.zIndex).toBe(800);
 
     const right3 = computeCoverRailCardTransform(3, pitch);
     expect(right3.scale).toBeCloseTo(0.64, 5);
     expect(right3.rotateYDeg).toBe(-23);
-    expect(right3.opacity).toBeCloseTo(0.66, 5);
+    expect(right3.opacity).toBeCloseTo(0.84, 5);
 
     const right4 = computeCoverRailCardTransform(4, pitch);
-    expect(right4.opacity).toBeCloseTo(0.24, 5);
+    expect(right4.opacity).toBeCloseTo(0.68, 5);
     expect(right4.ty).toBe(32);
+
+    const right5 = computeCoverRailCardTransform(5, pitch);
+    expect(right5.opacity).toBeCloseTo(0.48, 5);
+    expect(right5.scale).toBeCloseTo(0.49, 5);
+    expect(right5.rotateYDeg).toBe(-31);
 
     const farRight = computeCoverRailCardTransform(6, pitch);
     expect(farRight.opacity).toBe(0);
-    expect(farRight.scale).toBeCloseTo(0.46, 5);
-    expect(farRight.rotateYDeg).toBe(-32);
+    expect(farRight.scale).toBeCloseTo(0.44, 5);
+    expect(farRight.rotateYDeg).toBe(-33);
   });
 
   it('2. Boundary rubber-band overscroll stops and springs back; snap target never wraps', () => {

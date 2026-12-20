@@ -7,8 +7,8 @@
  * No domino tipping / no strong CoverFlow arc.
  */
 
-export const COVER_RAIL_VISIBLE_RADIUS = 4;
-export const COVER_RAIL_PITCH_RATIO = 0.74;
+export const COVER_RAIL_VISIBLE_RADIUS = 5;
+export const COVER_RAIL_PITCH_RATIO = 0.35;
 export const COVER_RAIL_PERSPECTIVE_PX = 1200;
 export const COVER_RAIL_OVERSCROLL_DAMPING = 0.26;
 
@@ -23,12 +23,13 @@ export interface CoverRailCardTransform {
   zIndex: number;
 }
 
-// Indexed by |offset| stops: 0, ±1, ±2, ±3, ±4, ≥5
-const SCALE_STOPS = [1, 0.86, 0.74, 0.64, 0.55, 0.46] as const;
-const TILT_STOPS = [0, 10, 17, 23, 28, 32] as const;
-const DROP_STOPS = [0, 10, 18, 26, 32, 36] as const;
-const OPACITY_STOPS = [1, 1, 0.92, 0.66, 0.24, 0] as const;
-const SHADE_STOPS = [0, 0.08, 0.14, 0.2, 0.26, 0.3] as const;
+// Indexed by |offset| stops: 0, ±1, ±2, ±3, ±4, ±5, ≥6
+// Keeps the center cover prominent while fitting 5 covers on each side on screen.
+const SCALE_STOPS = [1, 0.86, 0.74, 0.64, 0.55, 0.49, 0.44] as const;
+const TILT_STOPS = [0, 10, 17, 23, 28, 31, 33] as const;
+const DROP_STOPS = [0, 10, 18, 26, 32, 36, 39] as const;
+const OPACITY_STOPS = [1, 1, 0.95, 0.84, 0.68, 0.48, 0] as const;
+const SHADE_STOPS = [0, 0.08, 0.14, 0.2, 0.25, 0.28, 0.3] as const;
 
 function interpolateStops(stops: readonly number[], absOffset: number): number {
   if (!Number.isFinite(absOffset) || absOffset <= 0) return stops[0];
