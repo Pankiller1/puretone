@@ -103,6 +103,15 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
     expect(code).toContain('perspective: 1500px;');
     expect(code).toContain('filter: blur(2.2px);');
     expect(code).toContain('-webkit-line-clamp: 2;');
+    // Basic playback controls remain available inside Solo mode.
+    expect(code).toContain('data-stage-solo-controls');
+    expect(code).toContain('data-stage-solo-prev');
+    expect(code).toContain('data-stage-solo-play');
+    expect(code).toContain('data-stage-solo-next');
+    expect(code).toContain('data-stage-solo-progress');
+    expect(code).toContain("@click=\"player.previous()\"");
+    expect(code).toContain("@click=\"player.togglePlay()\"");
+    expect(code).toContain("@click=\"player.next()\"");
     expect(code).not.toContain('KrcLyricsView\n              v-if="stageContentReady"\n              :active="desktop.immersiveOpen && desktop.immersiveMode === \'solo\'"');
     expect(code).not.toContain('v-html');
   });
