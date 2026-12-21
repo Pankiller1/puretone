@@ -109,8 +109,8 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
     expect(code).toContain("player.currentSong?.title || t('app.fullName')");
     expect(code).toContain('player.currentSong.artist');
     expect(code).toContain('flex items-baseline gap-1.5 min-w-0 whitespace-nowrap');
-    expect(code).toContain('text-[15.5px] font-semibold text-white/94 truncate min-w-0');
-    expect(code).toContain('text-[13.5px] font-medium text-white/58 truncate min-w-0 max-w-[52%] shrink-0');
+    expect(code).toContain('text-[17.5px] font-semibold text-white/94 truncate min-w-0');
+    expect(code).toContain('text-[15.5px] font-medium text-white/58 truncate min-w-0 max-w-[52%] shrink-0');
     expect(code).toContain("hudVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'");
     expect(code).toContain('data-stage-solo-prev');
     expect(code).toContain('data-stage-solo-play');

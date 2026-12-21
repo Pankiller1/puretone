@@ -1275,12 +1275,12 @@ function onScrubCancel() {
           >
             <div class="dt-solo-track-meta min-w-0 shrink-0 text-left" data-stage-solo-meta>
               <div class="flex items-baseline gap-1.5 min-w-0 whitespace-nowrap">
-                <span class="text-[15.5px] font-semibold text-white/94 truncate min-w-0">
+                <span class="text-[17.5px] font-semibold text-white/94 truncate min-w-0">
                   {{ player.currentSong?.title || t('app.fullName') }}
                 </span>
                 <span
                   v-if="player.currentSong?.artist"
-                  class="text-[13.5px] font-medium text-white/58 truncate min-w-0 max-w-[52%] shrink-0"
+                  class="text-[15.5px] font-medium text-white/58 truncate min-w-0 max-w-[52%] shrink-0"
                 >
                   · {{ player.currentSong.artist }}
                 </span>
