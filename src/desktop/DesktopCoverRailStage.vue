@@ -177,6 +177,10 @@ let lastDragX = 0;
 let lastDragTime = 0;
 let lastHapticIndex = Math.max(0, currentDisplayPosition.value);
 
+const BROWSE_IDLE_RETURN_MS = 4000;
+let browseReturnTimer: ReturnType<typeof setTimeout> | null = null;
+let browseActivityAt = 0;
+
 let wheelActive = false;
 let wheelStartPos = 0;
 let wheelAccum = 0;
@@ -236,6 +240,46 @@ function measureDeck() {
 function markDirty() {
   dirty = true;
   ensureRaf();
+}
+
+function isBrowsingAwayFromCurrent() {
+  const currentPos = currentDisplayPosition.value;
+  const pendingTarget = targetIndex !== null ? targetIndex : focusPos;
+  return Math.abs(pendingTarget - currentPos) > 0.01 || Math.abs(focusPos - currentPos) > 0.01;
+}
+
+function clearBrowseReturnTimer() {
+  if (browseReturnTimer) {
+    clearTimeout(browseReturnTimer);
+    browseReturnTimer = null;
+  }
+}
+
+function runBrowseReturnCheck() {
+  browseReturnTimer = null;
+  if (!props.active || isDragging || wheelActive) return;
+  const idleFor = Date.now() - browseActivityAt;
+  if (idleFor < BROWSE_IDLE_RETURN_MS - 20) {
+    browseReturnTimer = setTimeout(
+      runBrowseReturnCheck,
+      Math.max(50, BROWSE_IDLE_RETURN_MS - idleFor),
+    );
+    return;
+  }
+  if (!isBrowsingAwayFromCurrent()) return;
+  springToIndex(currentDisplayPosition.value, 0, { commit: false });
+}
+
+function scheduleBrowseReturn() {
+  if (!props.active || isDragging || wheelActive) return;
+  if (!isBrowsingAwayFromCurrent()) {
+    clearBrowseReturnTimer();
+    return;
+  }
+  browseActivityAt = Date.now();
+  if (!browseReturnTimer) {
+    browseReturnTimer = setTimeout(runBrowseReturnCheck, BROWSE_IDLE_RETURN_MS);
+  }
 }
 
 function ensureRaf() {
@@ -365,6 +409,7 @@ function onPointerDown(e: PointerEvent) {
   e.preventDefault();
   e.stopPropagation();
   cancelWheel();
+  clearBrowseReturnTimer();
   targetIndex = null;
   velocity = 0;
   activePointerId = e.pointerId;
@@ -383,7 +428,12 @@ function onPointerDown(e: PointerEvent) {
 }
 
 function onPointerMove(e: PointerEvent) {
-  if (!isDragging || e.pointerId !== activePointerId) return;
+  if (!isDragging || e.pointerId !== activePointerId) {
+    if (!isDragging && (browseReturnTimer || isBrowsingAwayFromCurrent())) {
+      scheduleBrowseReturn();
+    }
+    return;
+  }
   const dx = e.clientX - dragStartX;
   if (Math.abs(dx) > 6) didDragMove = true;
   const stepPx = Math.max(84, pitchPx);
@@ -410,6 +460,7 @@ function hitTestCardIndex(clientX: number, clientY: number): number | null {
 }
 
 function handleCardClick(position: number) {
+  clearBrowseReturnTimer();
   const total = displayOrder.value.length;
   if (!total) return;
   const center = clampCoverRailIndex(focusPos, total);
@@ -438,13 +489,18 @@ function finishPointer(e: PointerEvent, cancelled: boolean) {
   deckRef.value?.classList.remove('is-dragging');
   if (didDragMove) {
     const projected = computeCoverRailSnapTarget(focusPos, velocity, maxIndex.value);
-    springToIndex(projected, Math.max(-16, Math.min(16, velocity * 0.55)), { commit: true });
+    springToIndex(projected, Math.max(-16, Math.min(16, velocity * 0.55)), { commit: false });
+    scheduleBrowseReturn();
     return;
   }
   if (!cancelled) {
     const idx = hitTestCardIndex(e.clientX, e.clientY);
-    if (idx !== null) handleCardClick(idx);
+    if (idx !== null) {
+      handleCardClick(idx);
+      return;
+    }
   }
+  scheduleBrowseReturn();
 }
 
 function onPointerUp(e: PointerEvent) {
@@ -468,8 +524,9 @@ function finalizeWheel() {
   springToIndex(
     projected,
     Math.max(-16, Math.min(16, releaseVelocity * 0.45)),
-    { commit: true },
+    { commit: false },
   );
+  scheduleBrowseReturn();
 }
 
 function onWheel(e: WheelEvent) {
@@ -479,6 +536,7 @@ function onWheel(e: WheelEvent) {
   const delta = rawDelta * unitScale;
   if (Math.abs(delta) < 1) return;
   e.preventDefault();
+  clearBrowseReturnTimer();
   targetIndex = null;
   velocity = 0;
 
@@ -526,14 +584,17 @@ function onKeyDown(e: KeyboardEvent) {
   const total = displayOrder.value.length;
   const base = targetIndex !== null ? targetIndex : clampCoverRailIndex(focusPos, total);
   const next = clampCoverRailIndex(base + (e.key === 'ArrowRight' ? 1 : -1), total);
+  clearBrowseReturnTimer();
   if (next === base) {
     if (Math.abs(focusPos - next) > 0.001) {
       springToIndex(next, 0, { commit: false });
+      scheduleBrowseReturn();
     }
     echoSystem.haptic('light');
     return;
   }
-  springToIndex(next, 0, { commit: true });
+  springToIndex(next, 0, { commit: false });
+  scheduleBrowseReturn();
 }
 
 // ---- Progress scrubbing (focused/current track) ----
@@ -579,6 +640,7 @@ function onScrubCancel() {
 // ---- Transport actions ----
 
 function onPrimaryPlay() {
+  clearBrowseReturnTimer();
   const total = displayOrder.value.length;
   if (!total) return;
   if (isFocusedCurrent.value) {
@@ -608,6 +670,7 @@ function onNextTrack() {
 watch(
   [() => player.currentIndex, () => displayOrder.value.join(',')],
   ([nextIdx]) => {
+    clearBrowseReturnTimer();
     if (nextIdx < 0 || !displayOrder.value.length) return;
     const target = currentDisplayPosition.value;
     if (!props.active) {
@@ -663,6 +726,7 @@ watch(
   () => props.active,
   (isActive) => {
     cancelWheel();
+    clearBrowseReturnTimer();
     stopRaf();
     isDragging = false;
     activePointerId = -1;
@@ -706,6 +770,7 @@ onUnmounted(() => {
   }
   stopRaf();
   cancelWheel();
+  clearBrowseReturnTimer();
   resizeObs?.disconnect();
   resizeObs = null;
   cardDomByIndex.clear();

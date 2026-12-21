@@ -155,6 +155,17 @@ describe('Desktop macOS Cover Gallery (Cover Rail) Immersive Stage Mode', () => 
     expect(code).toContain('player.shufflePlaybackOrder');
     expect(code).toContain('displayOrder');
     expect(code).toContain(':data-rail-queue-index="slot.queueIndex"');
+
+    // Browsing by drag/wheel/keyboard only moves focus; clicking a card commits playback.
+    expect(code).toContain('BROWSE_IDLE_RETURN_MS = 4000');
+    expect(code).toContain('scheduleBrowseReturn');
+    expect(code).toContain('runBrowseReturnCheck');
+    expect(code).toContain(
+      'springToIndex(projected, Math.max(-16, Math.min(16, velocity * 0.55)), { commit: false });',
+    );
+    expect(code).toContain("springToIndex(next, 0, { commit: false });");
+    expect(code).toContain("springToIndex(position, 0, { commit: true });");
+    expect(code).toContain("springToIndex(currentDisplayPosition.value, 0, { commit: false });");
   });
 
   it('5. Immersive stage mode selector is a click-to-expand menu that scales to future modes', () => {
