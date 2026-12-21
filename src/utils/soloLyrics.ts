@@ -89,8 +89,8 @@ export function getSoloLyricState(
 }
 
 
-export const SOLO_PERSPECTIVE_TILT_DEG = 15;
-export const SOLO_PERSPECTIVE_DISTANCE_PX = 1250;
+export const SOLO_PERSPECTIVE_TILT_DEG = 10;
+export const SOLO_PERSPECTIVE_DISTANCE_PX = 1500;
 
 /**
  * Computes the horizontal translation needed to optically re-center a centered

@@ -91,7 +91,7 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
     expect(enUS['desktop.stage.modeSolo']).toBe('Solo');
   });
 
-  it('3. renders centered single-line lyric with reflection, left-right perspective, and restrained ambient background', () => {
+  it('3. renders centered single-line lyric with reflection, left-right perspective, and shared fluid cover background', () => {
     const rel = 'src/desktop/DesktopImmersiveStage.vue';
     const code = readText(rel);
     const parsed = parseSfc(code, { filename: rel });
@@ -108,17 +108,18 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
     expect(code).toContain('getSoloLyricState');
     expect(code).toContain('data-stage-solo-view');
     expect(code).toContain('data-stage-solo-lyric');
-    expect(code).toContain('dt-solo-bg-veil');
+    expect(code).toContain('<FluidCoverBackground');
+    expect(code).not.toContain('dt-solo-bg-veil');
     expect(code).toContain('dt-solo-reflection');
     expect(code).toContain("desktop.immersiveMode === 'solo'");
-    expect(code).toContain('transform: translateX(var(--solo-center-shift, 0px)) rotateY(15deg);');
-    expect(code).toContain('transform: translateX(var(--solo-center-shift, 0px)) rotateY(-15deg);');
+    expect(code).toContain('transform: translateX(var(--solo-center-shift, 0px)) rotateY(10deg);');
+    expect(code).toContain('transform: translateX(var(--solo-center-shift, 0px)) rotateY(-10deg);');
     expect(code).toContain('updateSoloPerspectiveCenter');
     expect(code).toContain('computeSoloPerspectiveShiftPx');
     expect(code).toContain(':style="{ \'--solo-center-shift\': `${soloCenterShiftPx}px` }"');
     expect(code).toContain("settings.desktopSoloPerspective === 'right-near'");
     expect(code).toContain('.dt-solo-plane.is-right-near .dt-solo-line-wrap');
-    expect(code).toContain('perspective: 1250px;');
+    expect(code).toContain('perspective: 1500px;');
     expect(code).toContain('filter: blur(2.2px);');
     expect(code).toContain('-webkit-line-clamp: 2;');
     // Basic playback controls remain available inside Solo mode.

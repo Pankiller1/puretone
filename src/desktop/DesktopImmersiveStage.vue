@@ -619,13 +619,6 @@ function onScrubCancel() {
         :static-mode="!stageContentReady"
       />
 
-      <!-- Solo mode: restrained cover-extracted dark ambient veil -->
-      <div
-        v-if="desktop.immersiveMode === 'solo'"
-        class="dt-solo-bg-veil pointer-events-none absolute inset-0 z-[5]"
-        aria-hidden="true"
-      />
-
       <!-- Top Floating Liquid Glass HUD (auto-fades after 3s idle) -->
       <header
         ref="stageHudRef"
@@ -1452,24 +1445,8 @@ function onScrubCancel() {
 }
 
 /* ---------- Solo Monologue stage mode ---------- */
-.dt-solo-bg-veil {
-  background:
-    radial-gradient(
-      ellipse at 50% 46%,
-      rgba(4, 6, 12, 0.1) 0%,
-      rgba(4, 6, 12, 0.46) 54%,
-      rgba(4, 6, 12, 0.78) 100%
-    ),
-    linear-gradient(
-      180deg,
-      rgba(4, 6, 12, 0.36) 0%,
-      rgba(4, 6, 12, 0.18) 42%,
-      rgba(4, 6, 12, 0.58) 100%
-    );
-}
-
 .dt-solo-stage {
-  perspective: 1250px;
+  perspective: 1500px;
   perspective-origin: 50% 50%;
 }
 
@@ -1496,7 +1473,7 @@ function onScrubCancel() {
   position: relative;
   width: fit-content;
   max-width: min(1480px, 86vw);
-  transform: translateX(var(--solo-center-shift, 0px)) rotateY(15deg);
+  transform: translateX(var(--solo-center-shift, 0px)) rotateY(10deg);
   transform-origin: 50% 50%;
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
   transform-style: preserve-3d;
@@ -1504,7 +1481,7 @@ function onScrubCancel() {
 }
 
 .dt-solo-plane.is-right-near .dt-solo-line-wrap {
-  transform: translateX(var(--solo-center-shift, 0px)) rotateY(-15deg);
+  transform: translateX(var(--solo-center-shift, 0px)) rotateY(-10deg);
 }
 
 .dt-solo-line-wrap.is-long {
