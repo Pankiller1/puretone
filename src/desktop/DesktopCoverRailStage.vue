@@ -177,7 +177,7 @@ let lastDragX = 0;
 let lastDragTime = 0;
 let lastHapticIndex = Math.max(0, currentDisplayPosition.value);
 
-const BROWSE_IDLE_RETURN_MS = 3000;
+const BROWSE_IDLE_RETURN_MS = 2000;
 let browseReturnTimer: ReturnType<typeof setTimeout> | null = null;
 let browseActivityAt = 0;
 

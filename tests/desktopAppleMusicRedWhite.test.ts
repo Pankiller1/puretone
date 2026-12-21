@@ -1,57 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { zhCN, zhTW, enUS } from '@/i18n/messages';
 
 const rootDir = path.resolve(__dirname, '..');
 const readText = (relPath: string) => fs.readFileSync(path.resolve(rootDir, relPath), 'utf8');
 
-describe('macOS Desktop Apple Music Red & White Theme + Song Table Refinement', () => {
-  it('1. ships the red & white desktop theme preset with light and dark surfaces', () => {
-    const settings = readText('src/stores/settings.ts');
-    const css = readText('src/desktop/desktop-glass.css');
-    const palette = readText('src/services/playback/coverPalette.ts');
-    const player = readText('src/stores/player.ts');
-    const view = readText('src/desktop/views/DesktopSettingsView.vue');
-
-    expect(settings).toContain("'apple-music-red-white'");
-    expect(settings).toContain('sanitizeAccentThemeMode');
-    expect(settings).toContain("root.setAttribute('data-accent-theme', 'apple-music-red-white')");
-    expect(settings).toContain("root.removeAttribute('data-accent-theme')");
-
-    expect(palette).toContain("light: '#E60012'");
-    expect(palette).toContain("dark: '#FF2D3A'");
-    expect(player).toContain("mode === 'apple-music-red-white'");
-    expect(player).toContain('APPLE_MUSIC_RED_WHITE_ACCENT');
-    expect(player).toContain('APPLE_MUSIC_RED_WHITE_FLUID_COLORS');
-
-    expect(view).toContain("id: 'apple-music-red-white'");
-    expect(view).toContain('accentAppleMusicRedWhite');
-
-    // Light surface: white canvas + grouped gray, dark surface: black canvas, red accent in both.
-    const lightStart = css.indexOf('html[data-accent-theme="apple-music-red-white"] {');
-    expect(lightStart).toBeGreaterThan(-1);
-    const darkStart = css.indexOf('html.dark[data-accent-theme="apple-music-red-white"] {');
-    expect(darkStart).toBeGreaterThan(lightStart);
-    const lightBlock = css.slice(lightStart, darkStart);
-    const darkBlock = css.slice(darkStart, darkStart + 2600);
-
-    expect(lightBlock).toContain('--dt-canvas-bg: #ffffff;');
-    expect(lightBlock).toContain('--bg-grouped: #f5f5f7;');
-    expect(lightBlock).toContain('--text-primary: #1d1d1f;');
-    expect(lightBlock).toContain('--dt-selected-row: rgba(230, 0, 18, 0.11);');
-    expect(darkBlock).toContain('--dt-canvas-bg: #000000;');
-    expect(darkBlock).toContain('--text-primary: #f5f5f7;');
-    expect(darkBlock).toContain('--dt-selected-row: rgba(255, 45, 58, 0.18);');
-
-    // Inline labels in all three locales.
-    for (const key of ['desktop.settings.accentAppleMusicRedWhite'] as const) {
-      expect(zhCN[key].trim().length).toBeGreaterThan(0);
-      expect(zhTW[key].trim().length).toBeGreaterThan(0);
-      expect(enUS[key].trim().length).toBeGreaterThan(0);
-    }
-  });
-
+describe('macOS Desktop Song Table Refinement & Themed Accent Surfaces', () => {
   it('2. refines the desktop song table to an Apple Music style list', () => {
     const table = readText('src/desktop/DesktopSongTable.vue');
 

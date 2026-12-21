@@ -36,8 +36,6 @@ import {
 import { decidePlaybackRecovery, MAX_STREAM_RECOVERY_ATTEMPTS } from '@/services/playback/playbackRecovery';
 import { fetchLyricsForSong, type FetchLyricsOptions } from '@/services/playback/krcParser';
 import {
-  APPLE_MUSIC_RED_WHITE_ACCENT,
-  APPLE_MUSIC_RED_WHITE_FLUID_COLORS,
   DEFAULT_APPLE_PALETTE,
   extractPaletteFromCoverUrl,
   resolveAccentForeground,
@@ -805,13 +803,9 @@ export const usePlayerStore = defineStore('player', () => {
     if (typeof document === 'undefined') return;
     const root = document.documentElement;
     const mode = settingsStore.accentMode;
-    const isAppleMusicRedWhite = mode === 'apple-music-red-white';
     let lightHex = p.accentLight;
     let darkHex = p.accentDark;
-    if (isAppleMusicRedWhite) {
-      lightHex = APPLE_MUSIC_RED_WHITE_ACCENT.light;
-      darkHex = APPLE_MUSIC_RED_WHITE_ACCENT.dark;
-    } else if (mode === 'apple-music-red') {
+    if (mode === 'apple-music-red') {
       lightHex = '#fa2d48';
       darkHex = '#ff4d6d';
     } else if (mode === 'moonlit-indigo') {
@@ -830,11 +824,10 @@ export const usePlayerStore = defineStore('player', () => {
     root.style.setProperty('--accent-dark-rgb', hexToRgbTuple(darkHex, '107, 150, 255'));
     root.style.setProperty('--accent-fg-light', resolveAccentForeground(lightHex));
     root.style.setProperty('--accent-fg-dark', resolveAccentForeground(darkHex));
-    const fluidColors = isAppleMusicRedWhite ? APPLE_MUSIC_RED_WHITE_FLUID_COLORS : p.fluidColors;
-    root.style.setProperty('--fluid-1', fluidColors[0]);
-    root.style.setProperty('--fluid-2', fluidColors[1]);
-    root.style.setProperty('--fluid-3', fluidColors[2]);
-    root.style.setProperty('--fluid-4', fluidColors[3]);
+    root.style.setProperty('--fluid-1', p.fluidColors[0]);
+    root.style.setProperty('--fluid-2', p.fluidColors[1]);
+    root.style.setProperty('--fluid-3', p.fluidColors[2]);
+    root.style.setProperty('--fluid-4', p.fluidColors[3]);
   }
 
   // Shared Chorus / Climax range for both Desktop & Mobile scrubbers

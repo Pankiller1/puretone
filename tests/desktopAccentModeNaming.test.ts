@@ -12,7 +12,7 @@ describe('Accent theme naming cleanup', () => {
     expect(sanitizeAccentThemeMode('apple-red')).toBe('moonlit-indigo');
     expect(sanitizeAccentThemeMode('apple-music-red')).toBe('apple-music-red');
     expect(sanitizeAccentThemeMode('moonlit-indigo')).toBe('moonlit-indigo');
-    expect(sanitizeAccentThemeMode('apple-music-red-white')).toBe('apple-music-red-white');
+    expect(sanitizeAccentThemeMode('apple-music-red-white')).toBe('dynamic');
     expect(sanitizeAccentThemeMode('dynamic')).toBe('dynamic');
     expect(sanitizeAccentThemeMode('unknown')).toBe('dynamic');
   });
@@ -25,11 +25,12 @@ describe('Accent theme naming cleanup', () => {
     const lyrics = readText('src/components/KrcLyricsView.vue');
 
     expect(settings).toContain(
-      "export type AccentThemeMode = 'dynamic' | 'apple-music-red' | 'moonlit-indigo' | 'apple-music-red-white';",
+      "export type AccentThemeMode = 'dynamic' | 'apple-music-red' | 'moonlit-indigo';",
     );
+    expect(settings).not.toContain('apple-music-red-white');
     expect(view).toContain("id: 'apple-music-red' as AccentThemeMode");
     expect(view).toContain("id: 'moonlit-indigo' as AccentThemeMode");
-    expect(view).toContain("id: 'apple-music-red-white' as AccentThemeMode");
+    expect(view).not.toContain('apple-music-red-white');
     expect(view).not.toContain("'classic-red'");
     expect(view).not.toContain("id: 'apple-red'");
     expect(player).toContain("mode === 'apple-music-red'");

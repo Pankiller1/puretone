@@ -157,7 +157,7 @@ describe('Desktop macOS Cover Gallery (Cover Rail) Immersive Stage Mode', () => 
     expect(code).toContain(':data-rail-queue-index="slot.queueIndex"');
 
     // Browsing by drag/wheel/keyboard only moves focus; clicking a card commits playback.
-    expect(code).toContain('BROWSE_IDLE_RETURN_MS = 3000');
+    expect(code).toContain('BROWSE_IDLE_RETURN_MS = 2000');
     expect(code).toContain('scheduleBrowseReturn');
     expect(code).toContain('runBrowseReturnCheck');
     expect(code).toContain(

@@ -18,10 +18,6 @@ import { useI18n } from '@/i18n';
 import { echoPlayer } from '@/native/echoPlayer';
 import { echoSystem } from '@/native/echoSystem';
 import { shouldKeepDesktopImmersiveStageScreenOn } from '@/utils/keepScreenOnPolicy';
-import {
-  APPLE_MUSIC_RED_WHITE_ACCENT,
-  APPLE_MUSIC_RED_WHITE_FLUID_COLORS,
-} from '@/services/playback/coverPalette';
 import { isDesktopRuntime, isMacDesktopRuntime, prewarmTauriBindings } from '@/platform/runtime';
 import {
   tauriSystemBridge,
@@ -291,8 +287,8 @@ function buildDesktopLyricsPayload(): DesktopLyricsSyncPayload {
   const offsetMs = trackKey ? settings.getLyricOffset(trackKey) : 0;
   const posMs = player.getInterpolatedTimeMs() + offsetMs;
   const accentColor =
-    settings.accentMode === 'apple-music-red' || settings.accentMode === 'apple-music-red-white'
-      ? APPLE_MUSIC_RED_WHITE_ACCENT.dark
+    settings.accentMode === 'apple-music-red'
+      ? '#fa2d48'
       : settings.accentMode === 'moonlit-indigo'
         ? '#6b96ff'
         : player.palette?.accentDark || '#ff4d6d';
@@ -692,21 +688,17 @@ watch(
   },
 );
 
-// Sync dynamic album palette (or warm red-white preset) to CSS variables for subtle ambient glass refraction
+// Sync dynamic album palette to CSS variables for subtle ambient glass refraction
 watch(
-  () => [player.palette, settings.accentMode] as const,
-  ([pal, mode]) => {
-    if (typeof document === 'undefined') return;
-    const colors =
-      mode === 'apple-music-red-white'
-        ? APPLE_MUSIC_RED_WHITE_FLUID_COLORS
-        : pal?.fluidColors;
-    if (!colors) return;
+  () => player.palette,
+  (pal) => {
+    if (typeof document === 'undefined' || !pal) return;
     const root = document.documentElement.style;
-    root.setProperty('--fluid-1', colors[0]);
-    root.setProperty('--fluid-2', colors[1]);
-    root.setProperty('--fluid-3', colors[2]);
-    root.setProperty('--fluid-4', colors[3]);
+    const [c1, c2, c3, c4] = pal.fluidColors;
+    root.setProperty('--fluid-1', c1);
+    root.setProperty('--fluid-2', c2);
+    root.setProperty('--fluid-3', c3);
+    root.setProperty('--fluid-4', c4);
   },
   { immediate: true, deep: true },
 );
@@ -719,8 +711,8 @@ function pushTrayMenuSnapshot() {
   const isDark =
     typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true;
   const accentColor =
-    settings.accentMode === 'apple-music-red' || settings.accentMode === 'apple-music-red-white'
-      ? APPLE_MUSIC_RED_WHITE_ACCENT.light
+    settings.accentMode === 'apple-music-red'
+      ? '#fa2d48'
       : settings.accentMode === 'moonlit-indigo'
         ? '#6b96ff'
         : player.palette?.accentDark || '#fa2d48';

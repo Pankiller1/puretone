@@ -51,7 +51,7 @@ export {
 };
 
 export type AppearanceMode = 'system' | 'light' | 'dark';
-export type AccentThemeMode = 'dynamic' | 'apple-music-red' | 'moonlit-indigo' | 'apple-music-red-white';
+export type AccentThemeMode = 'dynamic' | 'apple-music-red' | 'moonlit-indigo';
 export type DesktopDoubleClickMode = 'play-all' | 'insert-single';
 export type DesktopFontPreset = 'system' | 'pingfang' | 'source-han' | 'harmony' | 'lxgw';
 export type AppLocale = 'system' | 'zh-CN' | 'zh-TW' | 'en';
@@ -243,12 +243,7 @@ const DEFAULTS: PersistedSettings = {
 export function sanitizeAccentThemeMode(raw: unknown): AccentThemeMode {
   if (raw === 'classic-red') return 'apple-music-red';
   if (raw === 'apple-red') return 'moonlit-indigo';
-  if (
-    raw === 'dynamic' ||
-    raw === 'apple-music-red' ||
-    raw === 'moonlit-indigo' ||
-    raw === 'apple-music-red-white'
-  ) {
+  if (raw === 'dynamic' || raw === 'apple-music-red' || raw === 'moonlit-indigo') {
     return raw;
   }
   return 'dynamic';
@@ -604,11 +599,6 @@ export const useSettingsStore = defineStore('settings', () => {
     (root.style as unknown as Record<string, string>).zoom = scalePct === 100 ? '' : `${scalePct}%`;
     const fontStack = DESKTOP_FONT_STACKS[sanitizeDesktopFontFamily(desktopFontFamily.value)];
     root.style.setProperty('--dt-font-sans', fontStack);
-    if (accentMode.value === 'apple-music-red-white') {
-      root.setAttribute('data-accent-theme', 'apple-music-red-white');
-    } else {
-      root.removeAttribute('data-accent-theme');
-    }
   }
   const hapticsEnabled = ref<boolean>(DEFAULTS.hapticsEnabled);
   const autoCheckUpdate = ref<boolean>(DEFAULTS.autoCheckUpdate);
