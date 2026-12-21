@@ -9,6 +9,7 @@ import {
   getSoloLyricState,
 } from '@/utils/soloLyrics';
 import { sanitizeDesktopImmersiveMode } from '@/desktop/desktopState';
+import { sanitizeDesktopSoloPerspective } from '@/stores/settings';
 import { zhCN, zhTW, enUS } from '@/i18n/messages';
 
 const rootDir = path.resolve(__dirname, '..');
@@ -74,6 +75,9 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
 
   it('2. registers solo mode in the stage mode menu and locales', () => {
     expect(sanitizeDesktopImmersiveMode('solo')).toBe('solo');
+    expect(sanitizeDesktopSoloPerspective('left-near')).toBe('left-near');
+    expect(sanitizeDesktopSoloPerspective('right-near')).toBe('right-near');
+    expect(sanitizeDesktopSoloPerspective('bad')).toBe('left-near');
     expect(zhCN['desktop.stage.modeSolo']).toBe('独角戏');
     expect(zhTW['desktop.stage.modeSolo']).toBe('獨角戲');
     expect(enUS['desktop.stage.modeSolo']).toBe('Solo');
@@ -100,6 +104,9 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
     expect(code).toContain('dt-solo-reflection');
     expect(code).toContain("desktop.immersiveMode === 'solo'");
     expect(code).toContain('transform: rotateY(15deg);');
+    expect(code).toContain('transform: rotateY(-15deg);');
+    expect(code).toContain("settings.desktopSoloPerspective === 'right-near'");
+    expect(code).toContain('.dt-solo-plane.is-right-near .dt-solo-line-wrap');
     expect(code).toContain('perspective: 1250px;');
     expect(code).toContain('filter: blur(2.2px);');
     expect(code).toContain('-webkit-line-clamp: 2;');
@@ -121,5 +128,9 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
     expect(code).toContain("@click=\"player.next()\"");
     expect(code).not.toContain('KrcLyricsView\n              v-if="stageContentReady"\n              :active="desktop.immersiveOpen && desktop.immersiveMode === \'solo\'"');
     expect(code).not.toContain('v-html');
+    const settingsView = readText('src/desktop/views/DesktopSettingsView.vue');
+    expect(settingsView).toContain('data-settings-solo-perspective-row');
+    expect(settingsView).toContain('settings.desktopSoloPerspective');
+    expect(settingsView).toContain('soloPerspectiveOptions');
   });
 });

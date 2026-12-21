@@ -53,6 +53,7 @@ export {
 export type AppearanceMode = 'system' | 'light' | 'dark';
 export type AccentThemeMode = 'dynamic' | 'apple-music-red' | 'moonlit-indigo';
 export type DesktopDoubleClickMode = 'play-all' | 'insert-single';
+export type DesktopSoloPerspective = 'left-near' | 'right-near';
 export type DesktopFontPreset = 'system' | 'pingfang' | 'source-han' | 'harmony' | 'lxgw';
 export type AppLocale = 'system' | 'zh-CN' | 'zh-TW' | 'en';
 export type LyricFontSize = 'standard' | 'large' | 'xlarge';
@@ -140,6 +141,7 @@ export interface PersistedSettings {
   desktopSpectrumEnabled?: boolean;
   desktopImmersiveMotion?: boolean;
   desktopImmersiveKeepScreenOn?: boolean;
+  desktopSoloPerspective?: DesktopSoloPerspective;
   desktopCustomShortcuts?: Record<string, string>;
   desktopHiddenSidebarItems?: string[];
   desktopPinnedPluginIds?: string[];
@@ -225,6 +227,7 @@ const DEFAULTS: PersistedSettings = {
   desktopSpectrumEnabled: true,
   desktopImmersiveMotion: true,
   desktopImmersiveKeepScreenOn: true,
+  desktopSoloPerspective: 'left-near',
   desktopCustomShortcuts: {},
   desktopHiddenSidebarItems: [],
   desktopPinnedPluginIds: [],
@@ -239,6 +242,10 @@ const DEFAULTS: PersistedSettings = {
   macosMenuBarLyrics: true,
   audioSourcePriority: ['kugou'],
 };
+
+export function sanitizeDesktopSoloPerspective(raw: unknown): DesktopSoloPerspective {
+  return raw === 'right-near' ? 'right-near' : 'left-near';
+}
 
 export function sanitizeAccentThemeMode(raw: unknown): AccentThemeMode {
   if (raw === 'classic-red') return 'apple-music-red';
@@ -535,6 +542,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const desktopSpectrumEnabled = ref<boolean>(DEFAULTS.desktopSpectrumEnabled ?? true);
   const desktopImmersiveMotion = ref<boolean>(DEFAULTS.desktopImmersiveMotion ?? true);
   const desktopImmersiveKeepScreenOn = ref<boolean>(DEFAULTS.desktopImmersiveKeepScreenOn ?? true);
+  const desktopSoloPerspective = ref<DesktopSoloPerspective>(DEFAULTS.desktopSoloPerspective ?? 'left-near');
   const desktopCustomShortcuts = ref<Record<string, string>>({});
   const desktopHiddenSidebarItems = ref<string[]>([]);
   const desktopPinnedPluginIds = ref<string[]>([]);
@@ -927,6 +935,7 @@ export const useSettingsStore = defineStore('settings', () => {
       typeof saved.desktopImmersiveMotion === 'boolean' ? saved.desktopImmersiveMotion : true;
     desktopImmersiveKeepScreenOn.value =
       typeof saved.desktopImmersiveKeepScreenOn === 'boolean' ? saved.desktopImmersiveKeepScreenOn : true;
+    desktopSoloPerspective.value = sanitizeDesktopSoloPerspective(saved.desktopSoloPerspective);
     desktopCustomShortcuts.value =
       saved.desktopCustomShortcuts && typeof saved.desktopCustomShortcuts === 'object'
         ? Object.fromEntries(
@@ -1097,6 +1106,7 @@ export const useSettingsStore = defineStore('settings', () => {
       desktopSpectrumEnabled,
       desktopImmersiveMotion,
       desktopImmersiveKeepScreenOn,
+      desktopSoloPerspective,
       macosMenuBarLyrics,
       desktopCustomShortcuts,
       desktopHiddenSidebarItems,
@@ -1228,6 +1238,7 @@ export const useSettingsStore = defineStore('settings', () => {
       desktopSpectrumEnabled: desktopSpectrumEnabled.value,
       desktopImmersiveMotion: desktopImmersiveMotion.value,
       desktopImmersiveKeepScreenOn: desktopImmersiveKeepScreenOn.value,
+      desktopSoloPerspective: sanitizeDesktopSoloPerspective(desktopSoloPerspective.value),
       desktopCustomShortcuts: { ...desktopCustomShortcuts.value },
       desktopHiddenSidebarItems: [...desktopHiddenSidebarItems.value],
       desktopPinnedPluginIds: [...desktopPinnedPluginIds.value],
@@ -1362,6 +1373,9 @@ export const useSettingsStore = defineStore('settings', () => {
     }
     if (typeof saved.desktopImmersiveKeepScreenOn === 'boolean') {
       desktopImmersiveKeepScreenOn.value = saved.desktopImmersiveKeepScreenOn;
+    }
+    if (saved.desktopSoloPerspective !== undefined) {
+      desktopSoloPerspective.value = sanitizeDesktopSoloPerspective(saved.desktopSoloPerspective);
     }
     if (saved.desktopCustomShortcuts && typeof saved.desktopCustomShortcuts === 'object') {
       desktopCustomShortcuts.value = Object.fromEntries(
@@ -1657,6 +1671,7 @@ export const useSettingsStore = defineStore('settings', () => {
     desktopSpectrumEnabled,
     desktopImmersiveMotion,
     desktopImmersiveKeepScreenOn,
+    desktopSoloPerspective,
     desktopCustomShortcuts,
     desktopHiddenSidebarItems,
     desktopPinnedPluginIds,

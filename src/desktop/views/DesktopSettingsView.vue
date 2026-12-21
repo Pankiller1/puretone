@@ -42,6 +42,7 @@ import {
   type AudioCacheLimitMb,
   type DesktopFontPreset,
   type DesktopLyricsColorPreset,
+  type DesktopSoloPerspective,
   type LiquidGlassPreset,
 } from '@/stores/settings';
 import { usePlayerStore } from '@/stores/player';
@@ -299,6 +300,11 @@ const localeOptions = computed(() => [
   { id: 'zh-CN' as AppLocale, label: t('settings.lang.zhCN') },
   { id: 'zh-TW' as AppLocale, label: t('settings.lang.zhTW') },
   { id: 'en' as AppLocale, label: 'English' },
+]);
+
+const soloPerspectiveOptions = computed<Array<{ id: DesktopSoloPerspective; label: string }>>(() => [
+  { id: 'left-near', label: t('desktop.settings.soloPerspectiveLeftNear') },
+  { id: 'right-near', label: t('desktop.settings.soloPerspectiveRightNear') },
 ]);
 
 const fontOptions = computed<Array<{ id: DesktopFontPreset; label: string; previewFont: string }>>(() => [
@@ -991,6 +997,20 @@ function bandHeightPct(db: number): number {
                   >
                     <span class="dt-switch-thumb" />
                   </button>
+                </div>
+
+                <div class="dt-settings-row" data-settings-solo-perspective-row>
+                  <div>
+                    <div class="text-[13.5px] font-medium text-[var(--text-primary)]">{{ t('desktop.settings.soloPerspective') }}</div>
+                    <div class="text-[11.5px] text-[var(--text-secondary)] mt-0.5">{{ t('desktop.settings.soloPerspectiveDesc') }}</div>
+                  </div>
+                  <DesktopSegmentedGlider
+                    :model-value="settings.desktopSoloPerspective"
+                    :options="soloPerspectiveOptions"
+                    :compact="true"
+                    data-settings-solo-perspective-selector
+                    @update:model-value="(val) => (settings.desktopSoloPerspective = val as DesktopSoloPerspective)"
+                  />
                 </div>
 
                 <div class="dt-settings-row">

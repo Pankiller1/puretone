@@ -1250,7 +1250,10 @@ function onScrubCancel() {
           class="dt-solo-stage relative w-full h-full min-h-0 flex items-center justify-center px-10 pb-8"
           data-stage-solo-view
         >
-          <div class="dt-solo-plane">
+          <div
+            class="dt-solo-plane"
+            :class="settings.desktopSoloPerspective === 'right-near' ? 'is-right-near' : 'is-left-near'"
+          >
             <Transition name="dt-solo-line" mode="out-in">
               <div
                 v-if="soloLyric"
@@ -1455,8 +1458,13 @@ function onScrubCancel() {
   max-width: min(1480px, 86vw);
   transform: rotateY(15deg);
   transform-origin: 50% 50%;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
   transform-style: preserve-3d;
   will-change: transform;
+}
+
+.dt-solo-plane.is-right-near .dt-solo-line-wrap {
+  transform: rotateY(-15deg);
 }
 
 .dt-solo-line-wrap.is-long {
