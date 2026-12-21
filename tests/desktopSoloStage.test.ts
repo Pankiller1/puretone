@@ -104,7 +104,10 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
     expect(code).not.toContain('perspective:');
     expect(code).not.toContain('desktopSoloPerspective');
     expect(code).toContain('top: calc(100% + 2px);');
-    expect(code).toContain('filter: blur(2.2px);');
+    expect(code).toContain('dt-solo-text-wrap');
+    expect(code).toContain('filter: drop-shadow(0 8px 26px rgba(0, 0, 0, 0.55));');
+    expect(code).toContain('filter: blur(2.2px) drop-shadow(0 2px 10px rgba(0, 0, 0, 0.35));');
+    expect(code).not.toContain('text-shadow:');
     expect(code).toContain('-webkit-line-clamp: 2;');
     // Basic playback controls remain available inside Solo mode.
     expect(code).toContain('data-stage-solo-controls');

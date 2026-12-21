@@ -1254,7 +1254,9 @@ function onScrubCancel() {
                 data-stage-solo-lyric
               >
                 <div class="dt-solo-line-fade" :style="{ opacity: soloLyric.opacity }">
-                  <div class="dt-solo-text">{{ soloLyric.text }}</div>
+                  <div class="dt-solo-text-wrap">
+                    <div class="dt-solo-text">{{ soloLyric.text }}</div>
+                  </div>
                   <div class="dt-solo-reflection" aria-hidden="true">{{ soloLyric.text }}</div>
                 </div>
               </div>
@@ -1456,11 +1458,12 @@ function onScrubCancel() {
   overflow: hidden;
 }
 
+.dt-solo-text-wrap {
+  filter: drop-shadow(0 8px 26px rgba(0, 0, 0, 0.55));
+}
+
 .dt-solo-text {
   color: rgba(255, 255, 255, 0.97);
-  text-shadow:
-    0 8px 38px rgba(0, 0, 0, 0.58),
-    0 2px 8px rgba(0, 0, 0, 0.48);
 }
 
 .dt-solo-reflection {
@@ -1473,8 +1476,7 @@ function onScrubCancel() {
   user-select: none;
   transform: scaleY(-1);
   transform-origin: 50% 50%;
-  filter: blur(2.2px);
-  text-shadow: 0 3px 20px rgba(0, 0, 0, 0.4);
+  filter: blur(2.2px) drop-shadow(0 2px 10px rgba(0, 0, 0, 0.35));
   -webkit-mask-image: linear-gradient(
     to top,
     rgba(0, 0, 0, 0.92) 0%,
