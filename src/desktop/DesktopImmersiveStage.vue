@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { Icon } from '@iconify/vue';
 import iconChevronDown from '@iconify/icons-tabler/chevron-down';
 import iconArrowsMaximize from '@iconify/icons-tabler/arrows-maximize';
@@ -29,10 +29,7 @@ import DesktopAudioFxPopover from './components/DesktopAudioFxPopover.vue';
 import DesktopSpectrumVisualizer from './components/DesktopSpectrumVisualizer.vue';
 import DesktopCoverRailStage from './DesktopCoverRailStage.vue';
 import { isMacDesktopRuntime } from '@/platform/runtime';
-import {
-  computeSoloPerspectiveShiftPx,
-  getSoloLyricState,
-} from '@/utils/soloLyrics';
+import { getSoloLyricState } from '@/utils/soloLyrics';
 import { useDesktopStore, type DesktopImmersiveMode } from './desktopState';
 
 const STAGE_ENTER_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -179,16 +176,9 @@ watch(
   { immediate: true },
 );
 
-onMounted(() => {
-  if (typeof window !== 'undefined') {
-    window.addEventListener('resize', updateSoloPerspectiveCenter);
-  }
-});
-
 onUnmounted(() => {
   if (typeof window !== 'undefined') {
     window.removeEventListener('keydown', onStageEscapeCapture, true);
-    window.removeEventListener('resize', updateSoloPerspectiveCenter);
   }
   cancelStageAnimations();
   clearIdleTimer();
@@ -251,8 +241,6 @@ function resetCurrentLyricOffset() {
 }
 
 const stageCoverSlotRef = ref<HTMLElement | null>(null);
-const soloLineWrapRef = ref<HTMLElement | null>(null);
-const soloCenterShiftPx = ref(0);
 const stageMetaSlotRef = ref<HTMLElement | null>(null);
 const stageHudRef = ref<HTMLElement | null>(null);
 const stageLyricsColRef = ref<HTMLElement | null>(null);
@@ -293,31 +281,6 @@ const soloLyric = computed(() => {
   return getSoloLyricState(lines, positionMs);
 });
 
-function updateSoloPerspectiveCenter() {
-  const el = soloLineWrapRef.value;
-  if (!el || !el.offsetWidth) {
-    soloCenterShiftPx.value = 0;
-    return;
-  }
-  soloCenterShiftPx.value = computeSoloPerspectiveShiftPx(
-    el.offsetWidth,
-    settings.desktopSoloPerspective,
-  );
-}
-
-watch(
-  [
-    () => soloLyric.value?.key,
-    () => soloLyric.value?.sizeClass,
-    () => settings.desktopSoloPerspective,
-    () => desktop.immersiveOpen,
-    () => desktop.immersiveMode,
-  ],
-  () => {
-    void nextTick(updateSoloPerspectiveCenter);
-  },
-  { immediate: true },
-);
 
 const stagePaletteVars = computed(() => {
   const pal = player.palette;
@@ -1281,18 +1244,13 @@ function onScrubCancel() {
           class="dt-solo-stage relative w-full h-full min-h-0 flex items-center justify-center px-10 pb-8"
           data-stage-solo-view
         >
-          <div
-            class="dt-solo-plane"
-            :class="settings.desktopSoloPerspective === 'right-near' ? 'is-right-near' : 'is-left-near'"
-          >
+          <div class="dt-solo-plane">
             <Transition name="dt-solo-line" mode="out-in">
               <div
                 v-if="soloLyric"
                 :key="soloLyric.key"
-                ref="soloLineWrapRef"
                 class="dt-solo-line-wrap"
                 :class="soloLyric.sizeClass"
-                :style="{ '--solo-center-shift': `${soloCenterShiftPx}px` }"
                 data-stage-solo-lyric
               >
                 <div class="dt-solo-line-fade" :style="{ opacity: soloLyric.opacity }">
@@ -1445,10 +1403,6 @@ function onScrubCancel() {
 }
 
 /* ---------- Solo Monologue stage mode ---------- */
-.dt-solo-stage {
-  perspective: 1500px;
-  perspective-origin: 50% 50%;
-}
 
 .dt-solo-track-meta {
   width: 250px;
@@ -1465,7 +1419,6 @@ function onScrubCancel() {
   display: flex;
   align-items: center;
   justify-content: center;
-  transform-style: preserve-3d;
 }
 
 .dt-solo-line-wrap {
@@ -1473,15 +1426,6 @@ function onScrubCancel() {
   position: relative;
   width: fit-content;
   max-width: min(1480px, 86vw);
-  transform: translateX(var(--solo-center-shift, 0px)) rotateY(10deg);
-  transform-origin: 50% 50%;
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
-  transform-style: preserve-3d;
-  will-change: transform;
-}
-
-.dt-solo-plane.is-right-near .dt-solo-line-wrap {
-  transform: translateX(var(--solo-center-shift, 0px)) rotateY(-10deg);
 }
 
 .dt-solo-line-wrap.is-long {
@@ -1521,7 +1465,7 @@ function onScrubCancel() {
 
 .dt-solo-reflection {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 2px);
   left: 0;
   right: 0;
   color: rgba(255, 255, 255, 0.28);

@@ -87,26 +87,3 @@ export function getSoloLyricState(
     phase: opacity <= 0.001 ? 'hidden' : 'fade',
   };
 }
-
-
-export const SOLO_PERSPECTIVE_TILT_DEG = 10;
-export const SOLO_PERSPECTIVE_DISTANCE_PX = 1500;
-
-/**
- * Computes the horizontal translation needed to optically re-center a centered
- * text plane after perspective rotateY projection (near side expands, far side shrinks).
- */
-export function computeSoloPerspectiveShiftPx(
-  widthPx: number,
-  direction: 'left-near' | 'right-near' = 'left-near',
-): number {
-  const width = Number.isFinite(widthPx) && widthPx > 0 ? widthPx : 0;
-  if (!width) return 0;
-  const theta = (SOLO_PERSPECTIVE_TILT_DEG * Math.PI) / 180;
-  const d = SOLO_PERSPECTIVE_DISTANCE_PX;
-  const z = 0.5 * width * Math.sin(theta);
-  const denom = d * d - z * z;
-  if (denom <= 0) return 0;
-  const shift = (0.5 * Math.cos(theta) * d * z) / denom;
-  return direction === 'right-near' ? -shift : shift;
-}

@@ -6,11 +6,9 @@ import {
   SOLO_LYRIC_DIM_OPACITY,
   SOLO_LYRIC_GAP_FADE_MS,
   SOLO_LYRIC_GAP_HOLD_MS,
-  computeSoloPerspectiveShiftPx,
   getSoloLyricState,
 } from '@/utils/soloLyrics';
 import { sanitizeDesktopImmersiveMode } from '@/desktop/desktopState';
-import { sanitizeDesktopSoloPerspective } from '@/stores/settings';
 import { zhCN, zhTW, enUS } from '@/i18n/messages';
 
 const rootDir = path.resolve(__dirname, '..');
@@ -76,22 +74,12 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
 
   it('2. registers solo mode in the stage mode menu and locales', () => {
     expect(sanitizeDesktopImmersiveMode('solo')).toBe('solo');
-    expect(sanitizeDesktopSoloPerspective('left-near')).toBe('left-near');
-    expect(sanitizeDesktopSoloPerspective('right-near')).toBe('right-near');
-    expect(sanitizeDesktopSoloPerspective('bad')).toBe('left-near');
-    const leftShift = computeSoloPerspectiveShiftPx(800, 'left-near');
-    const rightShift = computeSoloPerspectiveShiftPx(800, 'right-near');
-    expect(leftShift).toBeGreaterThan(0);
-    expect(rightShift).toBeCloseTo(-leftShift, 5);
-    expect(computeSoloPerspectiveShiftPx(0, 'left-near')).toBe(0);
-    expect(computeSoloPerspectiveShiftPx(1200, 'left-near')).toBeGreaterThan(leftShift);
-
     expect(zhCN['desktop.stage.modeSolo']).toBe('独角戏');
     expect(zhTW['desktop.stage.modeSolo']).toBe('獨角戲');
     expect(enUS['desktop.stage.modeSolo']).toBe('Solo');
   });
 
-  it('3. renders centered single-line lyric with reflection, left-right perspective, and shared fluid cover background', () => {
+  it('3. renders centered single-line lyric with close reflection and shared fluid cover background', () => {
     const rel = 'src/desktop/DesktopImmersiveStage.vue';
     const code = readText(rel);
     const parsed = parseSfc(code, { filename: rel });
@@ -112,14 +100,10 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
     expect(code).not.toContain('dt-solo-bg-veil');
     expect(code).toContain('dt-solo-reflection');
     expect(code).toContain("desktop.immersiveMode === 'solo'");
-    expect(code).toContain('transform: translateX(var(--solo-center-shift, 0px)) rotateY(10deg);');
-    expect(code).toContain('transform: translateX(var(--solo-center-shift, 0px)) rotateY(-10deg);');
-    expect(code).toContain('updateSoloPerspectiveCenter');
-    expect(code).toContain('computeSoloPerspectiveShiftPx');
-    expect(code).toContain(':style="{ \'--solo-center-shift\': `${soloCenterShiftPx}px` }"');
-    expect(code).toContain("settings.desktopSoloPerspective === 'right-near'");
-    expect(code).toContain('.dt-solo-plane.is-right-near .dt-solo-line-wrap');
-    expect(code).toContain('perspective: 1500px;');
+    expect(code).not.toContain('rotateY(');
+    expect(code).not.toContain('perspective:');
+    expect(code).not.toContain('desktopSoloPerspective');
+    expect(code).toContain('top: calc(100% + 2px);');
     expect(code).toContain('filter: blur(2.2px);');
     expect(code).toContain('-webkit-line-clamp: 2;');
     // Basic playback controls remain available inside Solo mode.
@@ -141,8 +125,7 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
     expect(code).not.toContain('KrcLyricsView\n              v-if="stageContentReady"\n              :active="desktop.immersiveOpen && desktop.immersiveMode === \'solo\'"');
     expect(code).not.toContain('v-html');
     const settingsView = readText('src/desktop/views/DesktopSettingsView.vue');
-    expect(settingsView).toContain('data-settings-solo-perspective-row');
-    expect(settingsView).toContain('settings.desktopSoloPerspective');
-    expect(settingsView).toContain('soloPerspectiveOptions');
+    expect(settingsView).not.toContain('data-settings-solo-perspective-row');
+    expect(settingsView).not.toContain('desktopSoloPerspective');
   });
 });
