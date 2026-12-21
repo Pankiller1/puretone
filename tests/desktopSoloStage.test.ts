@@ -1,0 +1,109 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { compileTemplate, parse as parseSfc } from 'vue/compiler-sfc';
+import { describe, expect, it } from 'vitest';
+import {
+  SOLO_LYRIC_DIM_OPACITY,
+  SOLO_LYRIC_GAP_FADE_MS,
+  SOLO_LYRIC_GAP_HOLD_MS,
+  getSoloLyricState,
+} from '@/utils/soloLyrics';
+import { sanitizeDesktopImmersiveMode } from '@/desktop/desktopState';
+import { zhCN, zhTW, enUS } from '@/i18n/messages';
+
+const rootDir = path.resolve(__dirname, '..');
+const readText = (relPath: string) => fs.readFileSync(path.resolve(rootDir, relPath), 'utf8');
+
+const lines = [
+  { startMs: 1000, endMs: 2500, text: '第一句歌词' },
+  { startMs: 3000, endMs: 4500, text: '' },
+  { startMs: 5000, endMs: 9000, text: '第二句歌词' },
+  { startMs: 14000, endMs: 16000, text: '第三句歌词' },
+];
+
+describe('Desktop macOS Solo Monologue Stage Mode', () => {
+  it('1. resolves active, dimmed previous and long-gap faded lyric states', () => {
+    expect(getSoloLyricState(lines, 0)).toBeNull();
+    expect(getSoloLyricState([], 5000)).toBeNull();
+
+    const active = getSoloLyricState(lines, 1600);
+    expect(active?.text).toBe('第一句歌词');
+    expect(active?.opacity).toBe(1);
+    expect(active?.phase).toBe('active');
+
+    // After the line ends, keep the previous line dimmed.
+    const held = getSoloLyricState(lines, 2500);
+    expect(held?.text).toBe('第一句歌词');
+    expect(held?.opacity).toBeCloseTo(SOLO_LYRIC_DIM_OPACITY, 5);
+    expect(held?.phase).toBe('hold');
+
+    // Long instrumental gap between lines 2 and 3: retain dimmed, then fade out completely.
+    const gapStart = 9000;
+    const fading = getSoloLyricState(
+      lines,
+      gapStart + SOLO_LYRIC_GAP_HOLD_MS + SOLO_LYRIC_GAP_FADE_MS / 2,
+    );
+    expect(fading?.text).toBe('第二句歌词');
+    expect(fading?.opacity).toBeGreaterThan(0);
+    expect(fading?.opacity).toBeLessThan(SOLO_LYRIC_DIM_OPACITY);
+    expect(fading?.phase).toBe('fade');
+    const hidden = getSoloLyricState(
+      lines,
+      gapStart + SOLO_LYRIC_GAP_HOLD_MS + SOLO_LYRIC_GAP_FADE_MS + 50,
+    );
+    expect(hidden?.opacity).toBe(0);
+    expect(hidden?.phase).toBe('hidden');
+
+    // Timestamp-gap lyric (LRC style endMs == next startMs) switches cleanly to the next line.
+    const lrcLines = [
+      { startMs: 0, endMs: 5000, text: 'A' },
+      { startMs: 5000, endMs: 9000, text: 'B' },
+    ];
+    expect(getSoloLyricState(lrcLines, 5200)?.text).toBe('B');
+    expect(getSoloLyricState(lrcLines, 5200)?.opacity).toBe(1);
+
+    // Long lines get compact sizing classes, allowed to wrap up to two lines.
+    expect(getSoloLyricState([{ startMs: 0, endMs: 5000, text: '这是一句比较长的歌词用来测试自动缩小字号以及最多两行显示的效果' }], 1000)?.sizeClass).toBe('is-long');
+    expect(
+      getSoloLyricState(
+        [{ startMs: 0, endMs: 5000, text: 'This is an extremely long lyric line used to verify that very long sentences receive the compact font size class without breaking the layout' }],
+        1000,
+      )?.sizeClass,
+    ).toBe('is-very-long');
+  });
+
+  it('2. registers solo mode in the stage mode menu and locales', () => {
+    expect(sanitizeDesktopImmersiveMode('solo')).toBe('solo');
+    expect(zhCN['desktop.stage.modeSolo']).toBe('独角戏');
+    expect(zhTW['desktop.stage.modeSolo']).toBe('獨角戲');
+    expect(enUS['desktop.stage.modeSolo']).toBe('Solo');
+  });
+
+  it('3. renders centered single-line lyric with reflection, left-right perspective, and restrained ambient background', () => {
+    const rel = 'src/desktop/DesktopImmersiveStage.vue';
+    const code = readText(rel);
+    const parsed = parseSfc(code, { filename: rel });
+    expect(parsed.errors).toEqual([]);
+    if (parsed.descriptor.template) {
+      const compiled = compileTemplate({
+        source: parsed.descriptor.template.content,
+        filename: rel,
+        id: 'desktop-solo-stage',
+      });
+      expect(compiled.errors).toEqual([]);
+    }
+    expect(code).toContain("{ id: 'solo', label: t('desktop.stage.modeSolo') }");
+    expect(code).toContain('getSoloLyricState');
+    expect(code).toContain('data-stage-solo-view');
+    expect(code).toContain('data-stage-solo-lyric');
+    expect(code).toContain('dt-solo-bg-veil');
+    expect(code).toContain('dt-solo-reflection');
+    expect(code).toContain("desktop.immersiveMode === 'solo'");
+    expect(code).toContain('transform: rotateY(10deg);');
+    expect(code).toContain('perspective: 1500px;');
+    expect(code).toContain('filter: blur(2.2px);');
+    expect(code).toContain('-webkit-line-clamp: 2;');
+    expect(code).not.toContain('KrcLyricsView\n              v-if="stageContentReady"\n              :active="desktop.immersiveOpen && desktop.immersiveMode === \'solo\'"');
+    expect(code).not.toContain('v-html');
+  });
+});

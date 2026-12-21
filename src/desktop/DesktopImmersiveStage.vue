@@ -29,6 +29,7 @@ import DesktopAudioFxPopover from './components/DesktopAudioFxPopover.vue';
 import DesktopSpectrumVisualizer from './components/DesktopSpectrumVisualizer.vue';
 import DesktopCoverRailStage from './DesktopCoverRailStage.vue';
 import { isMacDesktopRuntime } from '@/platform/runtime';
+import { getSoloLyricState } from '@/utils/soloLyrics';
 import { useDesktopStore, type DesktopImmersiveMode } from './desktopState';
 
 const STAGE_ENTER_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -189,6 +190,7 @@ const stageModes = computed<Array<{ id: DesktopImmersiveMode; label: string }>>(
   { id: 'centered', label: t('desktop.stage.modeCentered') },
   { id: 'vinyl', label: '黑胶舞台' },
   { id: 'covers', label: t('desktop.stage.modeCovers') },
+  { id: 'solo', label: t('desktop.stage.modeSolo') },
 ]);
 const activeStageModeLabel = computed(
   () => stageModes.value.find((mode) => mode.id === desktop.immersiveMode)?.label || stageModes.value[0]?.label || '',
@@ -271,6 +273,13 @@ function cancelStageAnimations() {
     }
   }
 }
+
+const soloLyric = computed(() => {
+  const lines = player.lyrics?.lines || [];
+  if (!lines.length) return null;
+  const positionMs = smoothTimeMs.value + currentLyricOffsetMs.value;
+  return getSoloLyricState(lines, positionMs);
+});
 
 const stagePaletteVars = computed(() => {
   const pal = player.palette;
@@ -570,6 +579,13 @@ function onScrubCancel() {
         :palette="player.palette"
         :active="desktop.immersiveOpen || leavingStage"
         :static-mode="!stageContentReady"
+      />
+
+      <!-- Solo mode: restrained cover-extracted dark ambient veil -->
+      <div
+        v-if="desktop.immersiveMode === 'solo'"
+        class="dt-solo-bg-veil pointer-events-none absolute inset-0 z-[5]"
+        aria-hidden="true"
       />
 
       <!-- Top Floating Liquid Glass HUD (auto-fades after 3s idle) -->
@@ -1228,6 +1244,30 @@ function onScrubCancel() {
           </div>
         </div>
 
+        <!-- Mode 5: Solo Monologue — One centered lyric line with reflection and left-right perspective -->
+        <div
+          v-else-if="desktop.immersiveMode === 'solo'"
+          class="dt-solo-stage w-full h-full min-h-0 flex items-center justify-center px-10 pb-8"
+          data-stage-solo-view
+        >
+          <div class="dt-solo-plane">
+            <Transition name="dt-solo-line" mode="out-in">
+              <div
+                v-if="soloLyric"
+                :key="soloLyric.key"
+                class="dt-solo-line-wrap"
+                :class="soloLyric.sizeClass"
+                data-stage-solo-lyric
+              >
+                <div class="dt-solo-line-fade" :style="{ opacity: soloLyric.opacity }">
+                  <div class="dt-solo-text">{{ soloLyric.text }}</div>
+                  <div class="dt-solo-reflection" aria-hidden="true">{{ soloLyric.text }}</div>
+                </div>
+              </div>
+            </Transition>
+          </div>
+        </div>
+
         <!-- Mode 4: Horizontal Subtle-3D Cover Gallery (Swipe to pick from current queue) -->
         <div
           v-else
@@ -1284,5 +1324,117 @@ function onScrubCancel() {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* ---------- Solo Monologue stage mode ---------- */
+.dt-solo-bg-veil {
+  background:
+    radial-gradient(
+      ellipse at 50% 46%,
+      rgba(4, 6, 12, 0.1) 0%,
+      rgba(4, 6, 12, 0.46) 54%,
+      rgba(4, 6, 12, 0.78) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(4, 6, 12, 0.36) 0%,
+      rgba(4, 6, 12, 0.18) 42%,
+      rgba(4, 6, 12, 0.58) 100%
+    );
+}
+
+.dt-solo-stage {
+  perspective: 1500px;
+  perspective-origin: 50% 50%;
+}
+
+.dt-solo-plane {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-style: preserve-3d;
+}
+
+.dt-solo-line-wrap {
+  --solo-font-size: clamp(38px, 5.8vw, 96px);
+  position: relative;
+  width: fit-content;
+  max-width: min(1480px, 86vw);
+  transform: rotateY(10deg);
+  transform-origin: 50% 50%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.dt-solo-line-wrap.is-long {
+  --solo-font-size: clamp(30px, 4.5vw, 72px);
+}
+
+.dt-solo-line-wrap.is-very-long {
+  --solo-font-size: clamp(24px, 3.5vw, 58px);
+}
+
+.dt-solo-line-fade {
+  position: relative;
+  transition: opacity 420ms ease;
+}
+
+.dt-solo-text,
+.dt-solo-reflection {
+  font-family: var(--dt-font-sans, -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif);
+  font-size: var(--solo-font-size);
+  font-weight: 800;
+  line-height: 1.16;
+  letter-spacing: -0.025em;
+  text-align: center;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.dt-solo-text {
+  color: rgba(255, 255, 255, 0.97);
+  text-shadow:
+    0 8px 38px rgba(0, 0, 0, 0.58),
+    0 2px 8px rgba(0, 0, 0, 0.48);
+}
+
+.dt-solo-reflection {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  color: rgba(255, 255, 255, 0.28);
+  pointer-events: none;
+  user-select: none;
+  transform: scaleY(-1);
+  transform-origin: 50% 50%;
+  filter: blur(2.2px);
+  text-shadow: 0 3px 20px rgba(0, 0, 0, 0.4);
+  -webkit-mask-image: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.92) 0%,
+    rgba(0, 0, 0, 0.42) 42%,
+    rgba(0, 0, 0, 0) 88%
+  );
+  mask-image: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.92) 0%,
+    rgba(0, 0, 0, 0.42) 42%,
+    rgba(0, 0, 0, 0) 88%
+  );
+}
+
+.dt-solo-line-enter-active,
+.dt-solo-line-leave-active {
+  transition: opacity 240ms ease;
+}
+
+.dt-solo-line-enter-from,
+.dt-solo-line-leave-to {
+  opacity: 0;
 }
 </style>

@@ -112,7 +112,7 @@ describe('Desktop macOS Cover Gallery (Cover Rail) Immersive Stage Mode', () => 
     expect(stageSrc).toContain("v-else-if=\"desktop.immersiveMode === 'centered'\"");
 
     const stateSrc = readText('src/desktop/desktopState.ts');
-    expect(stateSrc).toContain("export type DesktopImmersiveMode = 'studio' | 'centered' | 'vinyl' | 'covers'");
+    expect(stateSrc).toContain("export type DesktopImmersiveMode = 'studio' | 'centered' | 'vinyl' | 'covers' | 'solo'");
     expect(stateSrc).toContain("if (mode === 'covers') return 'covers'");
 
     for (const dict of [zhCN, zhTW, enUS]) {
