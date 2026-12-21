@@ -99,8 +99,8 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
     expect(code).toContain('dt-solo-bg-veil');
     expect(code).toContain('dt-solo-reflection');
     expect(code).toContain("desktop.immersiveMode === 'solo'");
-    expect(code).toContain('transform: rotateY(10deg);');
-    expect(code).toContain('perspective: 1500px;');
+    expect(code).toContain('transform: rotateY(15deg);');
+    expect(code).toContain('perspective: 1250px;');
     expect(code).toContain('filter: blur(2.2px);');
     expect(code).toContain('-webkit-line-clamp: 2;');
     // Basic playback controls remain available inside Solo mode.

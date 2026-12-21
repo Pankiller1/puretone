@@ -1426,7 +1426,7 @@ function onScrubCancel() {
 }
 
 .dt-solo-stage {
-  perspective: 1500px;
+  perspective: 1250px;
   perspective-origin: 50% 50%;
 }
 
@@ -1453,7 +1453,7 @@ function onScrubCancel() {
   position: relative;
   width: fit-content;
   max-width: min(1480px, 86vw);
-  transform: rotateY(10deg);
+  transform: rotateY(15deg);
   transform-origin: 50% 50%;
   transform-style: preserve-3d;
   will-change: transform;
