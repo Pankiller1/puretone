@@ -1269,16 +1269,21 @@ function onScrubCancel() {
 
           <!-- Track info + minimal floating playback controls (hidden completely on idle) -->
           <div
-            class="dt-solo-controls absolute bottom-5 left-1/2 -translate-x-1/2 w-[min(840px,calc(100vw-80px))] flex items-center gap-4 transition-opacity duration-500"
+            class="dt-solo-controls absolute bottom-5 left-1/2 -translate-x-1/2 w-[min(880px,calc(100vw-80px))] flex items-center gap-4 transition-opacity duration-500"
             :class="hudVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'"
             data-stage-solo-controls
           >
             <div class="dt-solo-track-meta min-w-0 shrink-0 text-left" data-stage-solo-meta>
-              <div class="text-[13.5px] font-semibold text-white/92 truncate">
-                {{ player.currentSong?.title || t('app.fullName') }}
-              </div>
-              <div class="text-[11.5px] text-white/55 truncate mt-0.5">
-                {{ player.currentSong?.artist || '' }}
+              <div class="flex items-baseline gap-1.5 min-w-0 whitespace-nowrap">
+                <span class="text-[15.5px] font-semibold text-white/94 truncate min-w-0">
+                  {{ player.currentSong?.title || t('app.fullName') }}
+                </span>
+                <span
+                  v-if="player.currentSong?.artist"
+                  class="text-[13.5px] font-medium text-white/58 truncate min-w-0 max-w-[52%] shrink-0"
+                >
+                  · {{ player.currentSong.artist }}
+                </span>
               </div>
             </div>
 
@@ -1426,12 +1431,12 @@ function onScrubCancel() {
 }
 
 .dt-solo-track-meta {
-  width: 210px;
+  width: 250px;
 }
 
 @media (max-width: 900px) {
   .dt-solo-track-meta {
-    width: 150px;
+    width: 180px;
   }
 }
 
