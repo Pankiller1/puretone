@@ -6,6 +6,7 @@ import {
   SOLO_LYRIC_DIM_OPACITY,
   SOLO_LYRIC_GAP_FADE_MS,
   SOLO_LYRIC_GAP_HOLD_MS,
+  computeSoloPerspectiveShiftPx,
   getSoloLyricState,
 } from '@/utils/soloLyrics';
 import { sanitizeDesktopImmersiveMode } from '@/desktop/desktopState';
@@ -78,6 +79,13 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
     expect(sanitizeDesktopSoloPerspective('left-near')).toBe('left-near');
     expect(sanitizeDesktopSoloPerspective('right-near')).toBe('right-near');
     expect(sanitizeDesktopSoloPerspective('bad')).toBe('left-near');
+    const leftShift = computeSoloPerspectiveShiftPx(800, 'left-near');
+    const rightShift = computeSoloPerspectiveShiftPx(800, 'right-near');
+    expect(leftShift).toBeGreaterThan(0);
+    expect(rightShift).toBeCloseTo(-leftShift, 5);
+    expect(computeSoloPerspectiveShiftPx(0, 'left-near')).toBe(0);
+    expect(computeSoloPerspectiveShiftPx(1200, 'left-near')).toBeGreaterThan(leftShift);
+
     expect(zhCN['desktop.stage.modeSolo']).toBe('独角戏');
     expect(zhTW['desktop.stage.modeSolo']).toBe('獨角戲');
     expect(enUS['desktop.stage.modeSolo']).toBe('Solo');
@@ -103,8 +111,11 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
     expect(code).toContain('dt-solo-bg-veil');
     expect(code).toContain('dt-solo-reflection');
     expect(code).toContain("desktop.immersiveMode === 'solo'");
-    expect(code).toContain('transform: rotateY(15deg);');
-    expect(code).toContain('transform: rotateY(-15deg);');
+    expect(code).toContain('transform: translateX(var(--solo-center-shift, 0px)) rotateY(15deg);');
+    expect(code).toContain('transform: translateX(var(--solo-center-shift, 0px)) rotateY(-15deg);');
+    expect(code).toContain('updateSoloPerspectiveCenter');
+    expect(code).toContain('computeSoloPerspectiveShiftPx');
+    expect(code).toContain(':style="{ \'--solo-center-shift\': `${soloCenterShiftPx}px` }"');
     expect(code).toContain("settings.desktopSoloPerspective === 'right-near'");
     expect(code).toContain('.dt-solo-plane.is-right-near .dt-solo-line-wrap');
     expect(code).toContain('perspective: 1250px;');
