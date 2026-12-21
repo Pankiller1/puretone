@@ -105,6 +105,10 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
     expect(code).toContain('-webkit-line-clamp: 2;');
     // Basic playback controls remain available inside Solo mode.
     expect(code).toContain('data-stage-solo-controls');
+    expect(code).toContain('data-stage-solo-meta');
+    expect(code).toContain("player.currentSong?.title || t('app.fullName')");
+    expect(code).toContain("player.currentSong?.artist || ''");
+    expect(code).toContain("hudVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'");
     expect(code).toContain('data-stage-solo-prev');
     expect(code).toContain('data-stage-solo-play');
     expect(code).toContain('data-stage-solo-next');

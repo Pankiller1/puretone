@@ -1267,68 +1267,81 @@ function onScrubCancel() {
             </Transition>
           </div>
 
-          <!-- Minimal floating playback controls -->
+          <!-- Track info + minimal floating playback controls (hidden completely on idle) -->
           <div
-            class="dt-solo-controls absolute bottom-5 left-1/2 -translate-x-1/2 w-[min(640px,calc(100vw-96px))] px-5 py-2.5 rounded-full border border-white/14 bg-black/28 backdrop-blur-2xl flex items-center gap-4 shrink-0 transition-opacity duration-500"
-            :class="hudVisible ? 'opacity-100' : 'opacity-40 hover:opacity-100'"
+            class="dt-solo-controls absolute bottom-5 left-1/2 -translate-x-1/2 w-[min(840px,calc(100vw-80px))] flex items-center gap-4 transition-opacity duration-500"
+            :class="hudVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'"
             data-stage-solo-controls
           >
-            <div class="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-white/14 text-white flex items-center justify-center cursor-pointer transition-colors"
-                :title="t('desktop.dock.prev')"
-                :aria-label="t('desktop.dock.prev')"
-                data-stage-solo-prev
-                @click="player.previous()"
-              >
-                <Icon :icon="iconPlayerTrackPrevFilled" class="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                class="w-9 h-9 rounded-full border-0 bg-white text-[#10131e] hover:scale-105 active:scale-95 flex items-center justify-center cursor-pointer transition-transform shadow"
-                :title="t('desktop.dock.playPause')"
-                :aria-label="t('desktop.dock.playPause')"
-                data-stage-solo-play
-                @click="player.togglePlay()"
-              >
-                <Icon :icon="player.isPlaying ? iconPlayerPauseFilled : iconPlayerPlayFilled" class="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-white/14 text-white flex items-center justify-center cursor-pointer transition-colors"
-                :title="t('desktop.dock.next')"
-                :aria-label="t('desktop.dock.next')"
-                data-stage-solo-next
-                @click="player.next()"
-              >
-                <Icon :icon="iconPlayerTrackNextFilled" class="w-4 h-4" />
-              </button>
-            </div>
-
-            <span class="text-[11px] tabular-nums text-white/65 shrink-0">
-              {{ formatTime(displayedCurrentMs) }}
-            </span>
-            <div
-              ref="stageScrubberRef"
-              class="group relative flex-1 h-4 flex items-center cursor-pointer touch-none"
-              data-stage-solo-progress
-              @pointerdown="onScrubDown"
-              @pointermove="onScrubMove"
-              @pointerup="onScrubUp"
-              @pointercancel="onScrubCancel"
-              @pointerleave="hoverRatio = null"
-            >
-              <div class="relative w-full h-1 group-hover:h-1.5 rounded-full bg-white/20 overflow-hidden transition-all">
-                <div
-                  class="relative z-[1] h-full rounded-full transition-none bg-white"
-                  :style="{ width: `${(progressRatio * 100).toFixed(3)}%` }"
-                />
+            <div class="dt-solo-track-meta min-w-0 shrink-0 text-left" data-stage-solo-meta>
+              <div class="text-[13.5px] font-semibold text-white/92 truncate">
+                {{ player.currentSong?.title || t('app.fullName') }}
+              </div>
+              <div class="text-[11.5px] text-white/55 truncate mt-0.5">
+                {{ player.currentSong?.artist || '' }}
               </div>
             </div>
-            <span class="text-[11px] tabular-nums text-white/65 shrink-0">
-              {{ formatTime(durationMs) }}
-            </span>
+
+            <div
+              class="flex-1 min-w-0 px-5 py-2.5 rounded-full border border-white/14 bg-black/28 backdrop-blur-2xl flex items-center gap-4"
+            >
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-white/14 text-white flex items-center justify-center cursor-pointer transition-colors"
+                  :title="t('desktop.dock.prev')"
+                  :aria-label="t('desktop.dock.prev')"
+                  data-stage-solo-prev
+                  @click="player.previous()"
+                >
+                  <Icon :icon="iconPlayerTrackPrevFilled" class="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  class="w-9 h-9 rounded-full border-0 bg-white text-[#10131e] hover:scale-105 active:scale-95 flex items-center justify-center cursor-pointer transition-transform shadow"
+                  :title="t('desktop.dock.playPause')"
+                  :aria-label="t('desktop.dock.playPause')"
+                  data-stage-solo-play
+                  @click="player.togglePlay()"
+                >
+                  <Icon :icon="player.isPlaying ? iconPlayerPauseFilled : iconPlayerPlayFilled" class="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-white/14 text-white flex items-center justify-center cursor-pointer transition-colors"
+                  :title="t('desktop.dock.next')"
+                  :aria-label="t('desktop.dock.next')"
+                  data-stage-solo-next
+                  @click="player.next()"
+                >
+                  <Icon :icon="iconPlayerTrackNextFilled" class="w-4 h-4" />
+                </button>
+              </div>
+
+              <span class="text-[11px] tabular-nums text-white/65 shrink-0">
+                {{ formatTime(displayedCurrentMs) }}
+              </span>
+              <div
+                ref="stageScrubberRef"
+                class="group relative flex-1 min-w-0 h-4 flex items-center cursor-pointer touch-none"
+                data-stage-solo-progress
+                @pointerdown="onScrubDown"
+                @pointermove="onScrubMove"
+                @pointerup="onScrubUp"
+                @pointercancel="onScrubCancel"
+                @pointerleave="hoverRatio = null"
+              >
+                <div class="relative w-full h-1 group-hover:h-1.5 rounded-full bg-white/20 overflow-hidden transition-all">
+                  <div
+                    class="relative z-[1] h-full rounded-full transition-none bg-white"
+                    :style="{ width: `${(progressRatio * 100).toFixed(3)}%` }"
+                  />
+                </div>
+              </div>
+              <span class="text-[11px] tabular-nums text-white/65 shrink-0">
+                {{ formatTime(durationMs) }}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -1410,6 +1423,16 @@ function onScrubCancel() {
 .dt-solo-stage {
   perspective: 1500px;
   perspective-origin: 50% 50%;
+}
+
+.dt-solo-track-meta {
+  width: 210px;
+}
+
+@media (max-width: 900px) {
+  .dt-solo-track-meta {
+    width: 150px;
+  }
 }
 
 .dt-solo-plane {
