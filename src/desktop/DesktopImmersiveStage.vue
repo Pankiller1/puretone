@@ -30,6 +30,7 @@ import DesktopSpectrumVisualizer from './components/DesktopSpectrumVisualizer.vu
 import DesktopCoverRailStage from './DesktopCoverRailStage.vue';
 import { isMacDesktopRuntime } from '@/platform/runtime';
 import { getSoloLyricState } from '@/utils/soloLyrics';
+import { getTheaterPigments, getTheaterPlacement } from '@/utils/theaterStage';
 import { useDesktopStore, type DesktopImmersiveMode } from './desktopState';
 
 const STAGE_ENTER_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -191,6 +192,7 @@ const stageModes = computed<Array<{ id: DesktopImmersiveMode; label: string }>>(
   { id: 'vinyl', label: '黑胶舞台' },
   { id: 'covers', label: t('desktop.stage.modeCovers') },
   { id: 'solo', label: t('desktop.stage.modeSolo') },
+  { id: 'theater', label: t('desktop.stage.modeTheater') },
 ]);
 const activeStageModeLabel = computed(
   () => stageModes.value.find((mode) => mode.id === desktop.immersiveMode)?.label || stageModes.value[0]?.label || '',
@@ -279,6 +281,23 @@ const soloLyric = computed(() => {
   if (!lines.length) return null;
   const positionMs = smoothTimeMs.value + currentLyricOffsetMs.value;
   return getSoloLyricState(lines, positionMs);
+});
+
+const theaterLyric = computed(() => {
+  const lines = player.lyrics?.lines || [];
+  if (!lines.length) return null;
+  const positionMs = smoothTimeMs.value + currentLyricOffsetMs.value;
+  const state = getSoloLyricState(lines, positionMs);
+  if (!state) return null;
+  const songKey = currentTrackOffsetKey.value || player.currentSong?.id || '';
+  const placement = getTheaterPlacement(songKey, state.lineIndex, state.text);
+  const colors = getTheaterPigments(player.palette, state.lineIndex + 1);
+  return {
+    ...state,
+    translation: settings.showTranslation ? state.translation : '',
+    placement,
+    colors,
+  };
 });
 
 
@@ -580,6 +599,13 @@ function onScrubCancel() {
         :palette="player.palette"
         :active="desktop.immersiveOpen || leavingStage"
         :static-mode="!stageContentReady"
+      />
+
+      <!-- Theater mode: deep ink stage over the shared cover-extracted fluid background -->
+      <div
+        v-if="desktop.immersiveMode === 'theater'"
+        class="dt-theater-bg-veil pointer-events-none absolute inset-0 z-[5]"
+        aria-hidden="true"
       />
 
       <!-- Top Floating Liquid Glass HUD (auto-fades after 3s idle) -->
@@ -1267,87 +1293,59 @@ function onScrubCancel() {
             </Transition>
           </div>
 
-          <!-- Track info + minimal floating playback controls (hidden completely on idle) -->
-          <div
-            class="dt-solo-controls absolute bottom-5 left-1/2 -translate-x-1/2 w-[min(880px,calc(100vw-80px))] flex items-center gap-4 transition-opacity duration-500"
-            :class="hudVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'"
-            data-stage-solo-controls
-          >
-            <div class="dt-solo-track-meta min-w-0 shrink-0 text-left" data-stage-solo-meta>
-              <div class="flex items-baseline gap-1.5 min-w-0 whitespace-nowrap">
-                <span class="text-[17.5px] font-semibold text-white/94 truncate min-w-0">
-                  {{ player.currentSong?.title || t('app.fullName') }}
-                </span>
-                <span
-                  v-if="player.currentSong?.artist"
-                  class="text-[15.5px] font-medium text-white/58 truncate min-w-0 max-w-[52%] shrink-0"
-                >
-                  · {{ player.currentSong.artist }}
-                </span>
-              </div>
-            </div>
+        </div>
 
+        <!-- Mode 6: Ink & Rouge / 粉墨登场 — gouache splashes + single lyric at deterministic random positions -->
+        <div
+          v-else-if="desktop.immersiveMode === 'theater'"
+          class="dt-theater-stage w-full h-full min-h-0 overflow-hidden"
+          data-stage-theater-view
+        >
+          <Transition name="dt-theater-line" mode="out-in">
             <div
-              class="flex-1 min-w-0 px-5 py-2.5 rounded-full border border-white/14 bg-black/28 backdrop-blur-2xl flex items-center gap-4"
+              v-if="theaterLyric"
+              :key="theaterLyric.key"
+              class="dt-theater-lyric"
+              :class="theaterLyric.sizeClass"
+              :style="{
+                left: `${theaterLyric.placement.xPct}%`,
+                top: `${theaterLyric.placement.yPct}%`,
+                '--theater-rot': `${theaterLyric.placement.rotationDeg}deg`,
+                '--theater-c1': theaterLyric.colors[0],
+                '--theater-c2': theaterLyric.colors[1],
+                '--theater-c3': theaterLyric.colors[2],
+              }"
+              data-stage-theater-lyric
             >
-              <div class="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-white/14 text-white flex items-center justify-center cursor-pointer transition-colors"
-                  :title="t('desktop.dock.prev')"
-                  :aria-label="t('desktop.dock.prev')"
-                  data-stage-solo-prev
-                  @click="player.previous()"
-                >
-                  <Icon :icon="iconPlayerTrackPrevFilled" class="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  class="w-9 h-9 rounded-full border-0 bg-white text-[#10131e] hover:scale-105 active:scale-95 flex items-center justify-center cursor-pointer transition-transform shadow"
-                  :title="t('desktop.dock.playPause')"
-                  :aria-label="t('desktop.dock.playPause')"
-                  data-stage-solo-play
-                  @click="player.togglePlay()"
-                >
-                  <Icon :icon="player.isPlaying ? iconPlayerPauseFilled : iconPlayerPlayFilled" class="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-white/14 text-white flex items-center justify-center cursor-pointer transition-colors"
-                  :title="t('desktop.dock.next')"
-                  :aria-label="t('desktop.dock.next')"
-                  data-stage-solo-next
-                  @click="player.next()"
-                >
-                  <Icon :icon="iconPlayerTrackNextFilled" class="w-4 h-4" />
-                </button>
-              </div>
-
-              <span class="text-[11px] tabular-nums text-white/65 shrink-0">
-                {{ formatTime(displayedCurrentMs) }}
-              </span>
               <div
-                ref="stageScrubberRef"
-                class="group relative flex-1 min-w-0 h-4 flex items-center cursor-pointer touch-none"
-                data-stage-solo-progress
-                @pointerdown="onScrubDown"
-                @pointermove="onScrubMove"
-                @pointerup="onScrubUp"
-                @pointercancel="onScrubCancel"
-                @pointerleave="hoverRatio = null"
+                class="dt-theater-fade"
+                :class="`is-${theaterLyric.phase}`"
+                :style="{ opacity: theaterLyric.opacity }"
               >
-                <div class="relative w-full h-1 group-hover:h-1.5 rounded-full bg-white/20 overflow-hidden transition-all">
-                  <div
-                    class="relative z-[1] h-full rounded-full transition-none bg-white"
-                    :style="{ width: `${(progressRatio * 100).toFixed(3)}%` }"
-                  />
+                <div class="dt-theater-motion">
+                  <div class="dt-theater-wash" aria-hidden="true">
+                    <span class="dt-theater-blob blob-a" />
+                    <span class="dt-theater-blob blob-b" />
+                    <span class="dt-theater-blob blob-c" />
+                    <span class="dt-theater-splatter splatter-a" />
+                    <span class="dt-theater-splatter splatter-b" />
+                    <span class="dt-theater-splatter splatter-c" />
+                    <span class="dt-theater-splatter splatter-d" />
+                  </div>
+                  <div class="dt-theater-copy">
+                    <div class="dt-theater-text">{{ theaterLyric.text }}</div>
+                    <div
+                      v-if="theaterLyric.translation"
+                      class="dt-theater-translation"
+                      data-stage-theater-translation
+                    >
+                      {{ theaterLyric.translation }}
+                    </div>
+                  </div>
                 </div>
               </div>
-              <span class="text-[11px] tabular-nums text-white/65 shrink-0">
-                {{ formatTime(durationMs) }}
-              </span>
             </div>
-          </div>
+          </Transition>
         </div>
 
         <!-- Mode 4: Horizontal Subtle-3D Cover Gallery (Swipe to pick from current queue) -->
@@ -1358,6 +1356,90 @@ function onScrubCancel() {
           <DesktopCoverRailStage
             :active="desktop.immersiveOpen && desktop.immersiveMode === 'covers'"
           />
+        </div>
+      </div>
+
+      <!-- Shared minimal track info + playback controls for Solo / Theater (hidden completely on idle) -->
+      <div
+        v-if="desktop.immersiveMode === 'solo' || desktop.immersiveMode === 'theater'"
+        class="dt-solo-controls absolute bottom-5 left-1/2 -translate-x-1/2 z-30 w-[min(880px,calc(100vw-80px))] flex items-center gap-4 transition-opacity duration-500"
+        :class="hudVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'"
+        data-stage-solo-controls
+        :data-stage-theater-controls="desktop.immersiveMode === 'theater' ? '' : undefined"
+      >
+        <div class="dt-solo-track-meta min-w-0 shrink-0 text-left" data-stage-solo-meta>
+          <div class="flex items-baseline gap-1.5 min-w-0 whitespace-nowrap">
+            <span class="text-[17.5px] font-semibold text-white/94 truncate min-w-0">
+              {{ player.currentSong?.title || t('app.fullName') }}
+            </span>
+            <span
+              v-if="player.currentSong?.artist"
+              class="text-[15.5px] font-medium text-white/58 truncate min-w-0 max-w-[52%] shrink-0"
+            >
+              · {{ player.currentSong.artist }}
+            </span>
+          </div>
+        </div>
+
+        <div
+          class="flex-1 min-w-0 px-5 py-2.5 rounded-full border border-white/14 bg-black/28 backdrop-blur-2xl flex items-center gap-4"
+        >
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-white/14 text-white flex items-center justify-center cursor-pointer transition-colors"
+              :title="t('desktop.dock.prev')"
+              :aria-label="t('desktop.dock.prev')"
+              data-stage-solo-prev
+              @click="player.previous()"
+            >
+              <Icon :icon="iconPlayerTrackPrevFilled" class="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              class="w-9 h-9 rounded-full border-0 bg-white text-[#10131e] hover:scale-105 active:scale-95 flex items-center justify-center cursor-pointer transition-transform shadow"
+              :title="t('desktop.dock.playPause')"
+              :aria-label="t('desktop.dock.playPause')"
+              data-stage-solo-play
+              @click="player.togglePlay()"
+            >
+              <Icon :icon="player.isPlaying ? iconPlayerPauseFilled : iconPlayerPlayFilled" class="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-white/14 text-white flex items-center justify-center cursor-pointer transition-colors"
+              :title="t('desktop.dock.next')"
+              :aria-label="t('desktop.dock.next')"
+              data-stage-solo-next
+              @click="player.next()"
+            >
+              <Icon :icon="iconPlayerTrackNextFilled" class="w-4 h-4" />
+            </button>
+          </div>
+
+          <span class="text-[11px] tabular-nums text-white/65 shrink-0">
+            {{ formatTime(displayedCurrentMs) }}
+          </span>
+          <div
+            ref="stageScrubberRef"
+            class="group relative flex-1 min-w-0 h-4 flex items-center cursor-pointer touch-none"
+            data-stage-solo-progress
+            @pointerdown="onScrubDown"
+            @pointermove="onScrubMove"
+            @pointerup="onScrubUp"
+            @pointercancel="onScrubCancel"
+            @pointerleave="hoverRatio = null"
+          >
+            <div class="relative w-full h-1 group-hover:h-1.5 rounded-full bg-white/20 overflow-hidden transition-all">
+              <div
+                class="relative z-[1] h-full rounded-full transition-none bg-white"
+                :style="{ width: `${(progressRatio * 100).toFixed(3)}%` }"
+              />
+            </div>
+          </div>
+          <span class="text-[11px] tabular-nums text-white/65 shrink-0">
+            {{ formatTime(durationMs) }}
+          </span>
         </div>
       </div>
     </div>
@@ -1517,5 +1599,250 @@ function onScrubCancel() {
 .dt-solo-line-enter-from,
 .dt-solo-line-leave-to {
   opacity: 0;
+}
+
+/* ---------- Ink & Rouge / Theater stage mode ---------- */
+.dt-theater-bg-veil {
+  background:
+    radial-gradient(
+      ellipse at 50% 44%,
+      rgba(10, 13, 20, 0.32) 0%,
+      rgba(5, 7, 12, 0.76) 55%,
+      #04060a 100%
+    ),
+    linear-gradient(180deg, rgba(5, 7, 12, 0.62) 0%, rgba(5, 7, 12, 0.86) 100%);
+}
+
+.dt-theater-stage {
+  position: relative;
+}
+
+.dt-theater-lyric {
+  position: absolute;
+  width: fit-content;
+  max-width: min(56vw, 1080px);
+  transform: translate(-50%, -50%) rotate(var(--theater-rot, 0deg));
+  transform-origin: 50% 50%;
+}
+
+.dt-theater-fade {
+  position: relative;
+  transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity;
+}
+
+.dt-theater-fade.is-active {
+  transition-duration: 420ms;
+}
+
+.dt-theater-fade.is-fade,
+.dt-theater-fade.is-hidden {
+  transition-duration: 1800ms;
+  transition-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+}
+
+.dt-theater-motion {
+  position: relative;
+  padding: 0.55em 1.25em 0.8em;
+  animation: dtTheaterBleedIn 820ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dt-theater-wash {
+  position: absolute;
+  inset: -28% -14% -36%;
+  z-index: 0;
+  pointer-events: none;
+  filter: blur(16px);
+}
+
+.dt-theater-blob {
+  position: absolute;
+  display: block;
+  mix-blend-mode: screen;
+  animation: dtTheaterBloom 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+.blob-a {
+  left: 2%;
+  top: 2%;
+  width: 74%;
+  height: 94%;
+  --blob-rot: -9deg;
+  --blob-opacity: 0.72;
+  border-radius: 46% 54% 60% 40% / 55% 42% 58% 45%;
+  background: radial-gradient(ellipse at 38% 42%, var(--theater-c1) 0%, transparent 72%);
+}
+
+.blob-b {
+  left: 28%;
+  top: -8%;
+  width: 62%;
+  height: 82%;
+  --blob-rot: 17deg;
+  --blob-opacity: 0.62;
+  border-radius: 58% 42% 48% 52% / 45% 55% 45% 55%;
+  background: radial-gradient(ellipse at 52% 46%, var(--theater-c2) 0%, transparent 70%);
+  animation-delay: 70ms;
+}
+
+.blob-c {
+  left: -5%;
+  top: 30%;
+  width: 50%;
+  height: 76%;
+  --blob-rot: -25deg;
+  --blob-opacity: 0.54;
+  border-radius: 42% 58% 55% 45% / 52% 40% 60% 48%;
+  background: radial-gradient(ellipse at 44% 52%, var(--theater-c3) 0%, transparent 72%);
+  animation-delay: 130ms;
+}
+
+.dt-theater-splatter {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  background: var(--theater-c1);
+  opacity: 0.42;
+  filter: blur(1px);
+  mix-blend-mode: screen;
+  animation: dtTheaterSplat 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.splatter-a {
+  left: 2%;
+  top: 18%;
+  width: 15px;
+  height: 12px;
+  background: var(--theater-c2);
+  animation-delay: 180ms;
+}
+
+.splatter-b {
+  right: 4%;
+  top: 22%;
+  width: 10px;
+  height: 10px;
+  background: var(--theater-c3);
+  animation-delay: 230ms;
+}
+
+.splatter-c {
+  left: 12%;
+  bottom: 10%;
+  width: 8px;
+  height: 8px;
+  background: var(--theater-c1);
+  animation-delay: 280ms;
+}
+
+.splatter-d {
+  right: 12%;
+  bottom: 14%;
+  width: 6px;
+  height: 5px;
+  background: var(--theater-c2);
+  animation-delay: 320ms;
+}
+
+.dt-theater-copy {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.35));
+}
+
+.dt-theater-text {
+  font-family: "Kaiti SC", "STKaiti", "Songti SC", "Source Han Serif SC", "New York", Georgia, serif;
+  font-size: clamp(38px, 5.8vw, 96px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.012em;
+  text-align: center;
+  color: rgba(255, 252, 245, 0.98);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.dt-theater-lyric.is-long .dt-theater-text {
+  font-size: clamp(30px, 4.5vw, 72px);
+}
+
+.dt-theater-lyric.is-very-long .dt-theater-text {
+  font-size: clamp(24px, 3.5vw, 56px);
+}
+
+.dt-theater-translation {
+  margin-top: 0.55em;
+  font-family: var(--dt-font-sans, -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif);
+  font-size: clamp(14px, 1.35vw, 20px);
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: 0.04em;
+  color: rgba(255, 247, 238, 0.72);
+  text-align: center;
+}
+
+.dt-theater-line-enter-active {
+  transition: opacity 300ms ease;
+}
+
+.dt-theater-line-enter-from {
+  opacity: 0;
+}
+
+.dt-theater-line-leave-active {
+  transition: opacity 260ms ease, filter 260ms ease;
+}
+
+.dt-theater-line-leave-to {
+  opacity: 0;
+  filter: blur(8px);
+}
+
+@keyframes dtTheaterBleedIn {
+  0% {
+    opacity: 0;
+    filter: blur(12px);
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
+}
+
+@keyframes dtTheaterBloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.38) rotate(var(--blob-rot, 0deg));
+    filter: blur(20px);
+  }
+  60% {
+    opacity: calc(var(--blob-opacity, 0.68) + 0.1);
+  }
+  100% {
+    opacity: var(--blob-opacity, 0.68);
+    transform: scale(1) rotate(var(--blob-rot, 0deg));
+    filter: blur(0);
+  }
+}
+
+@keyframes dtTheaterSplat {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  55% {
+    opacity: 0.52;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 0.42;
+    transform: scale(1);
+  }
 }
 </style>

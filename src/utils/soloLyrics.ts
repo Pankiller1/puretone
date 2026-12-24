@@ -9,6 +9,7 @@ export type SoloLyricPhase = 'active' | 'hold' | 'fade' | 'hidden';
 
 export interface SoloLyricState {
   text: string;
+  translation: string;
   key: string;
   lineIndex: number;
   opacity: number;
@@ -39,6 +40,7 @@ export function getSoloLyricState(
       startMs: Number(line?.startMs) || 0,
       endMs: Number(line?.endMs) || 0,
       text: String(line?.text || '').trim(),
+      translation: String(line?.translation || '').trim(),
     }))
     .filter((line) => Boolean(line.text))
     .sort((a, b) => a.startMs - b.startMs);
@@ -68,6 +70,7 @@ export function getSoloLyricState(
   const text = line.text;
   const base = {
     text,
+    translation: line.translation,
     key: `${ans}:${line.startMs}:${text}`,
     lineIndex: ans,
     sizeClass: getSoloSizeClass(text),
