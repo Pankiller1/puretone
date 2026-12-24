@@ -44,8 +44,7 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
       gapStart + SOLO_LYRIC_GAP_HOLD_MS + SOLO_LYRIC_GAP_FADE_MS / 2,
     );
     expect(fading?.text).toBe('第二句歌词');
-    expect(fading?.opacity).toBeGreaterThan(0);
-    expect(fading?.opacity).toBeLessThan(SOLO_LYRIC_DIM_OPACITY);
+    expect(fading?.opacity).toBe(0);
     expect(fading?.phase).toBe('fade');
     const hidden = getSoloLyricState(
       lines,
@@ -106,6 +105,11 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
     expect(code).toContain('top: calc(100% + 2px);');
     expect(code).toContain('dt-solo-text-wrap');
     expect(code).toContain('filter: drop-shadow(0 8px 26px rgba(0, 0, 0, 0.55));');
+    expect(code).toContain('.dt-solo-line-fade');
+    expect(code).toContain(':class="`is-${soloLyric.phase}`"');
+    expect(code).toContain('transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1);');
+    expect(code).toContain('transition-duration: 1800ms;');
+    expect(code).toContain('transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);');
     expect(code).toContain('filter: blur(2.2px) drop-shadow(0 2px 10px rgba(0, 0, 0, 0.35));');
     expect(code).not.toContain('text-shadow:');
     expect(code).toContain('-webkit-line-clamp: 2;');

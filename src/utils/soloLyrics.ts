@@ -79,11 +79,11 @@ export function getSoloLyricState(
   if (gapMs <= SOLO_LYRIC_GAP_HOLD_MS) {
     return { ...base, opacity: SOLO_LYRIC_DIM_OPACITY, phase: 'hold' };
   }
-  const fadeProgress = Math.max(0, Math.min(1, (gapMs - SOLO_LYRIC_GAP_HOLD_MS) / SOLO_LYRIC_GAP_FADE_MS));
-  const opacity = SOLO_LYRIC_DIM_OPACITY * (1 - fadeProgress);
+  // CSS drives the long fade with a soft ease-in-out transition (SOLO_LYRIC_GAP_FADE_MS).
+  const hidden = gapMs > SOLO_LYRIC_GAP_HOLD_MS + SOLO_LYRIC_GAP_FADE_MS;
   return {
     ...base,
-    opacity,
-    phase: opacity <= 0.001 ? 'hidden' : 'fade',
+    opacity: 0,
+    phase: hidden ? 'hidden' : 'fade',
   };
 }

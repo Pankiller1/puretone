@@ -1253,7 +1253,11 @@ function onScrubCancel() {
                 :class="soloLyric.sizeClass"
                 data-stage-solo-lyric
               >
-                <div class="dt-solo-line-fade" :style="{ opacity: soloLyric.opacity }">
+                <div
+                  class="dt-solo-line-fade"
+                  :class="`is-${soloLyric.phase}`"
+                  :style="{ opacity: soloLyric.opacity }"
+                >
                   <div class="dt-solo-text-wrap">
                     <div class="dt-solo-text">{{ soloLyric.text }}</div>
                   </div>
@@ -1440,7 +1444,18 @@ function onScrubCancel() {
 
 .dt-solo-line-fade {
   position: relative;
-  transition: opacity 420ms ease;
+  transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity;
+}
+
+.dt-solo-line-fade.is-active {
+  transition-duration: 420ms;
+}
+
+.dt-solo-line-fade.is-fade,
+.dt-solo-line-fade.is-hidden {
+  transition-duration: 1800ms;
+  transition-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
 }
 
 .dt-solo-text,
@@ -1491,9 +1506,12 @@ function onScrubCancel() {
   );
 }
 
-.dt-solo-line-enter-active,
+.dt-solo-line-enter-active {
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .dt-solo-line-leave-active {
-  transition: opacity 240ms ease;
+  transition: opacity 260ms cubic-bezier(0.4, 0, 1, 1);
 }
 
 .dt-solo-line-enter-from,
