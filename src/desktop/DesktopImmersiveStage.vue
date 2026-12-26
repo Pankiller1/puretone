@@ -17,6 +17,11 @@ import iconMusic from '@iconify/icons-tabler/music';
 import iconSparkles from '@iconify/icons-tabler/sparkles';
 import iconPhoto from '@iconify/icons-tabler/photo';
 import iconCheck from '@iconify/icons-tabler/check';
+import iconQuote from '@iconify/icons-tabler/quote';
+import iconDisc from '@iconify/icons-tabler/disc';
+import DesktopVinylDeck from './components/DesktopVinylDeck.vue';
+import { currentVinylLyric } from '@/utils/vinylStage';
+import { resolveLyricFontStack, resolveLyricHighlightRgb } from '@/utils/lyricCanvasEngine';
 import { useDecodedCover } from '@/composables/useDecodedCover';
 import { usePlayerStore } from '@/stores/player';
 import { useSettingsStore } from '@/stores/settings';
@@ -29,8 +34,8 @@ import DesktopAudioFxPopover from './components/DesktopAudioFxPopover.vue';
 import DesktopSpectrumVisualizer from './components/DesktopSpectrumVisualizer.vue';
 import DesktopCoverRailStage from './DesktopCoverRailStage.vue';
 import { isMacDesktopRuntime } from '@/platform/runtime';
-import { getSoloLyricState } from '@/utils/soloLyrics';
-import { getTheaterPigments, getTheaterPlacement } from '@/utils/theaterStage';
+import { getSoloLyricState, prepareSoloLyrics } from '@/utils/soloLyrics';
+import DesktopTheaterLine from './components/DesktopTheaterLine.vue';
 import { useDesktopStore, type DesktopImmersiveMode } from './desktopState';
 
 const STAGE_ENTER_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -51,6 +56,7 @@ const hudVisible = ref(true);
 const stageAudioFxOpen = ref(false);
 const stageLyricAppearanceOpen = ref(false);
 const stageModeMenuOpen = ref(false);
+const vinylLyricsOpen = ref(false);
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
 // 60fps interpolated timeline + full pointer drag scrubbing
@@ -161,6 +167,13 @@ function onStageEscapeCapture(e: KeyboardEvent) {
     stageAudioFxOpen.value = false;
     e.stopImmediatePropagation();
     e.preventDefault();
+    return;
+  }
+  if (vinylLyricsOpen.value && !stageLyricAppearanceOpen.value) {
+    vinylLyricsOpen.value = false;
+    wakeHud();
+    e.stopImmediatePropagation();
+    e.preventDefault();
   }
 }
 
@@ -171,6 +184,7 @@ watch(
     if (open) {
       window.addEventListener('keydown', onStageEscapeCapture, true);
     } else {
+      vinylLyricsOpen.value = false;
       window.removeEventListener('keydown', onStageEscapeCapture, true);
     }
   },
@@ -189,7 +203,7 @@ onUnmounted(() => {
 const stageModes = computed<Array<{ id: DesktopImmersiveMode; label: string }>>(() => [
   { id: 'studio', label: t('desktop.stage.modeStudio') },
   { id: 'centered', label: t('desktop.stage.modeCentered') },
-  { id: 'vinyl', label: '黑胶舞台' },
+  { id: 'vinyl', label: t('desktop.stage.modeVinyl') },
   { id: 'covers', label: t('desktop.stage.modeCovers') },
   { id: 'solo', label: t('desktop.stage.modeSolo') },
   { id: 'theater', label: t('desktop.stage.modeTheater') },
@@ -212,6 +226,8 @@ watch(
   () => desktop.immersiveMode,
   () => {
     stageModeMenuOpen.value = false;
+    vinylLyricsOpen.value = false;
+    onScrubCancel();
   },
 );
 
@@ -276,30 +292,10 @@ function cancelStageAnimations() {
   }
 }
 
-const soloLyric = computed(() => {
-  const lines = player.lyrics?.lines || [];
-  if (!lines.length) return null;
-  const positionMs = smoothTimeMs.value + currentLyricOffsetMs.value;
-  return getSoloLyricState(lines, positionMs);
-});
-
-const theaterLyric = computed(() => {
-  const lines = player.lyrics?.lines || [];
-  if (!lines.length) return null;
-  const positionMs = smoothTimeMs.value + currentLyricOffsetMs.value;
-  const state = getSoloLyricState(lines, positionMs);
-  if (!state) return null;
-  const songKey = currentTrackOffsetKey.value || player.currentSong?.id || '';
-  const placement = getTheaterPlacement(songKey, state.lineIndex, state.text);
-  const colors = getTheaterPigments(player.palette, state.lineIndex + 1);
-  return {
-    ...state,
-    translation: settings.showTranslation ? state.translation : '',
-    placement,
-    colors,
-  };
-});
-
+const soloTimeline = computed(() => prepareSoloLyrics(player.lyrics?.lines || []));
+const soloLyric = computed(() =>
+  getSoloLyricState(soloTimeline.value, smoothTimeMs.value + currentLyricOffsetMs.value),
+);
 
 const stagePaletteVars = computed(() => {
   const pal = player.palette;
@@ -502,6 +498,22 @@ const displayedCurrentMs = computed(() =>
   scrubbing.value ? Math.round(scrubRatio.value * durationMs.value) : Math.round(smoothTimeMs.value),
 );
 
+const vinylLyric = computed(() => currentVinylLyric(
+  player.lyrics.lines, displayedCurrentMs.value + currentLyricOffsetMs.value,
+));
+const vinylType = computed(() => ({
+  fontFamily: resolveLyricFontStack(settings.lyricFontFamily),
+  '--caption-rgb': resolveLyricHighlightRgb(settings.lyricHighlightColor, 'dark', player.palette.accentDark),
+  '--detail-count': Number(settings.showTranslation && player.lyrics.hasTranslation)
+    + Number(Boolean(settings.showRomanization && player.lyrics.hasRomanization)),
+  '--caption-scale': settings.lyricFontSize === 'xlarge' ? 1.24 : settings.lyricFontSize === 'large' ? 1.12 : 1,
+}));
+
+function toggleVinylLyrics() {
+  vinylLyricsOpen.value = !vinylLyricsOpen.value;
+  wakeHud();
+}
+
 const hoverPreviewMs = computed(() =>
   hoverRatio.value === null ? 0 : Math.round(hoverRatio.value * durationMs.value),
 );
@@ -565,12 +577,18 @@ function onScrubUp(e: PointerEvent) {
   const finalRatio = ratioFromPointer(e.clientX);
   scrubbing.value = false;
   if (durationMs.value > 0) {
-    const targetMs = Math.round(finalRatio * durationMs.value);
-    postSeekTargetMs = targetMs;
-    postSeekLockUntil = performance.now() + 360;
-    smoothTimeMs.value = targetMs;
-    void player.seek(targetMs);
+    seekStage(Math.round(finalRatio * durationMs.value));
   }
+}
+
+function seekStage(ms: number) {
+  if (durationMs.value <= 0) return;
+  const targetMs = Math.max(0, Math.min(durationMs.value, ms));
+  postSeekTargetMs = targetMs;
+  postSeekLockUntil = performance.now() + 360;
+  smoothTimeMs.value = targetMs;
+  void player.seek(targetMs);
+  wakeHud();
 }
 
 function onScrubCancel() {
@@ -595,11 +613,15 @@ function onScrubCancel() {
       "
     >
       <FluidCoverBackground
+        v-if="desktop.immersiveMode !== 'vinyl'"
+        :class="{ 'dt-gallery-background': desktop.immersiveMode === 'covers' }"
         :colors="player.palette.fluidColors"
         :palette="player.palette"
         :active="desktop.immersiveOpen || leavingStage"
         :static-mode="!stageContentReady"
       />
+
+      <div v-else class="dt-vinyl-room" aria-hidden="true" />
 
       <!-- Theater mode: deep ink stage over the shared cover-extracted fluid background -->
       <div
@@ -615,6 +637,7 @@ function onScrubCancel() {
         :class="[
           hudVisible ? 'opacity-100' : 'opacity-0 pointer-events-none',
           needsMacTrafficInset ? 'pl-[96px]' : 'pl-7',
+          { 'dt-compact-hud': ['covers', 'studio', 'vinyl'].includes(desktop.immersiveMode) },
         ]"
         data-stage-hud
         data-tauri-drag-region
@@ -622,6 +645,7 @@ function onScrubCancel() {
         <button
           type="button"
           class="h-9 px-4 rounded-full border border-white/16 bg-white/10 hover:bg-white/18 backdrop-blur-xl text-white text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer transition-all dt-spring-press"
+          :aria-label="t('desktop.stage.collapse')"
           @click="desktop.closeImmersive()"
         >
           <Icon :icon="iconChevronDown" class="w-4 h-4" />
@@ -835,25 +859,23 @@ function onScrubCancel() {
         <!-- Mode 1: Dual-column Apple Music Studio -->
         <div
           v-if="desktop.immersiveMode === 'studio'"
-          class="w-full max-w-[1280px] h-full px-10 pb-8 grid grid-cols-12 gap-12 items-center"
+          class="dt-studio"
+          data-stage-studio-view
         >
-          <div class="col-span-5 flex flex-col items-center justify-center relative">
+          <div class="dt-studio-player">
             <!-- Cover-extracted Luminous Aura Halo pulsing with Rust RMS energy -->
             <div
-              class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[58%] w-[410px] h-[410px] rounded-full pointer-events-none blur-[76px] transition-all duration-700"
+              class="dt-studio-aura"
               :style="{
                 background: `radial-gradient(circle, var(--stage-accent) 0%, var(--stage-fluid-1) 46%, transparent 74%)`,
                 opacity: player.isPlaying ? String((0.36 + Number(player.audioEnergy || 0) * 0.34).toFixed(3)) : '0.18',
-                transform: `translate(-50%, -58%) scale(${(1 + Number(player.audioEnergy || 0) * 0.08).toFixed(3)})`,
+                transform: `scale(${(1 + Number(player.audioEnergy || 0) * 0.08).toFixed(3)})`,
               }"
             />
             <div
               ref="stageCoverSlotRef"
-              class="relative z-10 w-[310px] h-[310px] xl:w-[376px] xl:h-[376px] rounded-[28px] overflow-hidden border border-white/20 bg-white/8 transition-transform duration-500 will-change-transform"
-              :class="player.isPlaying ? 'scale-100' : 'scale-[0.94]'"
-              :style="{
-                boxShadow: `0 32px 84px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 46px color-mix(in srgb, var(--stage-accent) 30%, transparent)`,
-              }"
+              class="dt-studio-cover"
+              :class="{ 'is-paused': !player.isPlaying }"
             >
               <img v-if="displayedCoverUrl" :src="displayedCoverUrl" alt="" class="w-full h-full object-cover" />
               <div v-else class="w-full h-full flex items-center justify-center text-white/40">
@@ -861,20 +883,18 @@ function onScrubCancel() {
               </div>
             </div>
 
-            <!-- 16-Band Real-Time Rust Audio Spectrum -->
-            <div v-if="settings.desktopSpectrumEnabled" class="relative z-10 mt-4 w-full flex justify-center">
-              <DesktopSpectrumVisualizer variant="stage" :bar-count="16" />
-            </div>
-
-            <div ref="stageMetaSlotRef" class="relative z-10 w-full max-w-[376px] mt-4">
-              <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                  <h2 class="text-[23px] font-bold tracking-tight truncate m-0 leading-snug">
+            <div ref="stageMetaSlotRef" class="dt-studio-meta">
+              <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <h2 class="dt-studio-title font-bold tracking-tight truncate m-0 leading-snug" :title="player.currentSong?.title">
                     {{ player.currentSong?.title || t('app.fullName') }}
                   </h2>
-                  <p class="text-[14.5px] text-white/70 truncate mt-1 mb-0 font-medium">
-                    {{ player.currentSong?.artist || '' }}
+                  <p class="dt-studio-artist text-white/70 truncate mb-0 font-medium">
+                    {{ player.currentSong?.artist }}<span v-if="player.currentSong?.album"> · {{ player.currentSong.album }}</span>
                   </p>
+                </div>
+                <div v-if="settings.desktopSpectrumEnabled" class="dt-studio-levels">
+                  <DesktopSpectrumVisualizer variant="stage" :bar-count="16" />
                 </div>
                 <button
                   v-if="player.currentSong"
@@ -891,8 +911,7 @@ function onScrubCancel() {
                 </button>
               </div>
 
-              <!-- 60fps Draggable Progress Bar -->
-              <div class="mt-4">
+              <div class="dt-studio-progress">
                 <div
                   ref="stageScrubberRef"
                   class="group relative h-5 flex items-center cursor-pointer touch-none"
@@ -963,8 +982,7 @@ function onScrubCancel() {
                 </div>
               </div>
 
-              <!-- Transport -->
-              <div class="mt-4 flex items-center justify-center gap-7">
+              <div class="dt-studio-transport flex items-center justify-center gap-7">
                 <button
                   type="button"
                   class="w-10 h-10 rounded-full border-0 bg-transparent hover:bg-white/12 text-white flex items-center justify-center cursor-pointer transition-colors dt-spring-press"
@@ -993,7 +1011,7 @@ function onScrubCancel() {
             </div>
           </div>
 
-          <div ref="stageLyricsColRef" class="col-span-7 h-full py-4 min-h-0">
+          <div ref="stageLyricsColRef" class="dt-studio-lyrics">
             <KrcLyricsView
               v-if="stageContentReady"
               :active="desktop.immersiveOpen && desktop.immersiveMode === 'studio'"
@@ -1002,165 +1020,135 @@ function onScrubCancel() {
           </div>
         </div>
 
-        <!-- Mode 2: Spinning Vinyl Record Turntable Stage (EchoMusic / Audiophile Vinyl Showcase) -->
+        <!-- Vinyl listening view. Keep the platter mounted behind the optional lyric sheet. -->
         <div
           v-else-if="desktop.immersiveMode === 'vinyl'"
-          class="w-full max-w-[1280px] h-full px-10 pb-8 grid grid-cols-12 gap-12 items-center"
+          class="dt-vinyl"
+          :class="{
+            'is-reading': vinylLyricsOpen,
+            'is-idle': !hudVisible && !scrubbing && !vinylLyricsOpen,
+            'is-still': !settings.desktopImmersiveMotion,
+          }"
           data-stage-vinyl-view
+          @focusin="wakeHud"
         >
-          <div class="col-span-5 flex flex-col items-center justify-center relative">
-            <!-- Luminous Turntable Aura -->
-            <div
-              class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[58%] w-[410px] h-[410px] rounded-full pointer-events-none blur-[80px] transition-all duration-700"
-              :style="{
-                background: `radial-gradient(circle, var(--stage-accent) 0%, var(--stage-fluid-1) 46%, transparent 74%)`,
-                opacity: player.isPlaying ? String((0.32 + Number(player.audioEnergy || 0) * 0.36).toFixed(3)) : '0.16',
-              }"
-            />
-
-            <!-- Turntable Platter + Metallic Tonearm -->
-            <div ref="stageCoverSlotRef" class="relative z-10 w-[332px] h-[332px] xl:w-[374px] xl:h-[374px] flex items-center justify-center">
-              <!-- Metallic Tonearm (pivots gracefully onto disc when playing) -->
-              <svg
-                viewBox="0 0 120 180"
-                class="dt-vinyl-tonearm absolute -top-4 -right-2 w-[96px] h-[144px] z-20 pointer-events-none"
-                :class="player.isPlaying ? 'is-engaged' : 'is-parked'"
-                aria-hidden="true"
-              >
-                <circle cx="88" cy="24" r="16" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.42)" stroke-width="2" />
-                <circle cx="88" cy="24" r="6" fill="rgba(255,255,255,0.85)" />
-                <path d="M88 24 L74 114 L46 146" fill="none" stroke="url(#tonearmGrad)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
-                <rect x="34" y="138" width="16" height="24" rx="4" transform="rotate(38 42 150)" fill="#e2e8f0" stroke="#475569" stroke-width="1.5" />
-                <defs>
-                  <linearGradient id="tonearmGrad" x1="88" y1="24" x2="46" y2="146" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#f8fafc" />
-                    <stop offset="55%" stop-color="#cbd5e1" />
-                    <stop offset="100%" stop-color="#94a3b8" />
-                  </linearGradient>
-                </defs>
-              </svg>
-
-              <!-- Outer Glass Rim + Spinning Vinyl Disc -->
-              <div class="w-[308px] h-[308px] xl:w-[348px] xl:h-[348px] rounded-full p-2.5 bg-white/10 border border-white/18 backdrop-blur-xl shadow-2xl flex items-center justify-center">
-                <div
-                  class="dt-vinyl-disc w-full h-full rounded-full flex items-center justify-center relative"
-                  :class="player.isPlaying ? 'is-spinning' : 'is-paused'"
-                >
-                  <!-- Center Album Label -->
-                  <div class="w-[56%] h-[56%] rounded-full overflow-hidden border-[3px] border-black/80 shadow-xl relative bg-[#111520]">
-                    <img v-if="displayedCoverUrl" :src="displayedCoverUrl" alt="" class="w-full h-full object-cover" />
-                    <div v-else class="w-full h-full flex items-center justify-center text-white/40">
-                      <Icon :icon="iconMusic" class="w-12 h-12" />
-                    </div>
-                    <!-- Spindle Center Hole -->
-                    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-[#0b0d14] border-2 border-white/35 shadow-inner" />
-                  </div>
-                </div>
-              </div>
+          <div class="dt-vinyl-scene" :inert="vinylLyricsOpen">
+            <div ref="stageCoverSlotRef" class="dt-vinyl-art">
+              <DesktopVinylDeck
+                :cover-url="displayedCoverUrl"
+                :progress="Math.round(progressRatio * 1000) / 1000"
+                :motion="settings.desktopImmersiveMotion"
+              />
             </div>
-
-            <div ref="stageMetaSlotRef" class="relative z-10 w-full max-w-[376px] mt-5">
-              <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                  <h2 class="text-[22px] font-bold tracking-tight truncate m-0 leading-snug">
-                    {{ player.currentSong?.title || t('app.fullName') }}
-                  </h2>
-                  <p class="text-[14px] text-white/70 truncate mt-1 mb-0 font-medium">
-                    {{ player.currentSong?.artist || '' }}
-                  </p>
-                </div>
+            <div v-if="player.lyrics.lines.length" ref="stageLyricsColRef" class="dt-vinyl-caption" :style="vinylType">
+              <Transition name="dt-caption" :css="settings.desktopImmersiveMotion && !scrubbing">
                 <button
-                  v-if="player.currentSong"
+                  v-if="vinylLyric"
+                  :key="currentTrackOffsetKey + ':' + vinylLyric.startMs"
                   type="button"
-                  class="w-9 h-9 rounded-full border border-white/12 bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer shrink-0 transition-colors dt-spring-press"
-                  @click="player.toggleFavorite(player.currentSong)"
+                  :title="t('desktop.stage.expandLyrics')"
+                  data-vinyl-caption
+                  @click="toggleVinylLyrics"
                 >
-                  <Icon
-                    :icon="player.isCurrentFavorite ? iconHeartFilled : iconHeart"
-                    class="w-5 h-5"
-                    :class="player.isCurrentFavorite ? 'text-[#ff3b6b]' : 'text-white/82'"
-                  />
+                  <strong>{{ vinylLyric.text }}</strong>
+                  <span v-if="settings.showRomanization && vinylLyric.romanization">{{ vinylLyric.romanization }}</span>
+                  <span v-if="settings.showTranslation && vinylLyric.translation">{{ vinylLyric.translation }}</span>
                 </button>
-              </div>
-
-              <!-- 60fps Draggable Scrubber -->
-              <div class="mt-4">
-                <div
-                  ref="stageScrubberRef"
-                  class="group relative h-5 flex items-center cursor-pointer touch-none"
-                  @pointerdown="onScrubDown"
-                  @pointermove="onScrubMove"
-                  @pointerup="onScrubUp"
-                  @pointercancel="onScrubCancel"
-                  @pointerleave="hoverRatio = null"
-                >
-                  <div class="relative w-full h-1.5 group-hover:h-2 rounded-full bg-white/18 overflow-hidden transition-all">
-                    <div
-                      v-if="climaxSpan"
-                      class="absolute top-0 bottom-0 rounded-full pointer-events-none"
-                      :style="{
-                        left: climaxSpan.leftPct,
-                        width: climaxSpan.widthPct,
-                        background: 'color-mix(in srgb, var(--stage-accent) 62%, rgba(255, 255, 255, 0.35))',
-                      }"
-                    />
-                    <div
-                      class="relative z-[1] h-full rounded-full transition-none"
-                      :style="{
-                        width: `${(progressRatio * 100).toFixed(3)}%`,
-                        background: 'linear-gradient(90deg, var(--stage-accent), #ffffff)',
-                      }"
-                    />
-                  </div>
-                </div>
-                <div class="mt-1.5 flex items-center justify-between text-[11px] tabular-nums text-white/55">
-                  <span>{{ formatTime(displayedCurrentMs) }}</span>
-                  <button
-                    v-if="climaxSpan"
-                    type="button"
-                    class="h-5.5 px-2.5 rounded-full border border-white/18 bg-white/10 hover:bg-white/20 text-white/90 text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                    @click="player.jumpToClimax()"
-                  >
-                    <Icon :icon="iconSparkles" class="w-3 h-3" />
-                    <span>{{ t('desktop.climax.jump') }} {{ formatTime(climaxSpan.startMs) }}</span>
-                  </button>
-                  <span>{{ formatTime(durationMs) }}</span>
-                </div>
-              </div>
-
-              <!-- Transport -->
-              <div class="mt-4 flex items-center justify-center gap-7">
-                <button
-                  type="button"
-                  class="w-10 h-10 rounded-full border-0 bg-transparent hover:bg-white/12 text-white flex items-center justify-center cursor-pointer"
-                  @click="player.previous()"
-                >
-                  <Icon :icon="iconPlayerTrackPrevFilled" class="w-6 h-6" />
-                </button>
-                <button
-                  type="button"
-                  class="w-13 h-13 rounded-full border-0 bg-white text-[#10131e] hover:scale-105 active:scale-95 flex items-center justify-center cursor-pointer shadow-xl"
-                  @click="player.togglePlay()"
-                >
-                  <Icon :icon="player.isPlaying ? iconPlayerPauseFilled : iconPlayerPlayFilled" class="w-6 h-6" />
-                </button>
-                <button
-                  type="button"
-                  class="w-10 h-10 rounded-full border-0 bg-transparent hover:bg-white/12 text-white flex items-center justify-center cursor-pointer"
-                  @click="player.next()"
-                >
-                  <Icon :icon="iconPlayerTrackNextFilled" class="w-6 h-6" />
-                </button>
-              </div>
+              </Transition>
             </div>
           </div>
 
-          <div ref="stageLyricsColRef" class="col-span-7 h-full py-4 min-h-0">
-            <KrcLyricsView
-              v-if="stageContentReady"
-              :active="desktop.immersiveOpen && desktop.immersiveMode === 'vinyl'"
-              theme="dark"
-            />
+          <div v-if="vinylLyricsOpen" class="dt-vinyl-sheet" data-vinyl-lyrics>
+            <div class="truncate text-center font-semibold text-white/75">
+              {{ player.currentSong?.title }}<span v-if="player.currentSong?.artist"> · {{ player.currentSong.artist }}</span>
+            </div>
+            <div class="min-h-0 flex-1">
+              <KrcLyricsView
+                v-if="stageContentReady"
+                :active="desktop.immersiveOpen && desktop.immersiveMode === 'vinyl'"
+                centered
+                theme="dark"
+                @user-scroll="wakeHud"
+              />
+            </div>
+          </div>
+
+          <div ref="stageMetaSlotRef" class="dt-vinyl-transport">
+            <div class="dt-vinyl-progress">
+              <time>{{ formatTime(displayedCurrentMs) }}</time>
+              <div
+                ref="stageScrubberRef"
+                role="slider"
+                tabindex="0"
+                class="dt-vinyl-slider"
+                :aria-label="t('desktop.stage.trackProgress')"
+                :aria-valuemin="0"
+                :aria-valuemax="durationMs"
+                :aria-valuenow="displayedCurrentMs"
+                :aria-valuetext="formatTime(displayedCurrentMs)"
+                @keydown.left.stop.prevent="seekStage(displayedCurrentMs - 5000)"
+                @keydown.right.stop.prevent="seekStage(displayedCurrentMs + 5000)"
+                @pointerdown="onScrubDown"
+                @pointermove="onScrubMove"
+                @pointerup="onScrubUp"
+                @pointercancel="onScrubCancel"
+                @pointerleave="hoverRatio = null"
+              >
+                <div class="dt-vinyl-track">
+                  <i v-if="climaxSpan" :style="{ left: climaxSpan.leftPct, width: climaxSpan.widthPct }" />
+                  <b :style="{ transform: 'scaleX(' + progressRatio + ')' }" />
+                </div>
+                <span v-if="hoverRatio !== null && durationMs > 0" :style="{ left: hoverRatio * 100 + '%' }">
+                  {{ hoverScrubTooltip }}
+                </span>
+              </div>
+              <time>{{ formatTime(durationMs) }}</time>
+            </div>
+            <div class="dt-vinyl-buttons">
+              <div class="dt-vinyl-actions">
+                <button
+                  v-if="climaxSpan"
+                  type="button"
+                  :title="t('desktop.climax.tooltip', { start: formatTime(climaxSpan.startMs), end: formatTime(climaxSpan.endMs) })"
+                  :aria-label="t('desktop.climax.jump')"
+                  @click="player.jumpToClimax()"
+                >
+                  <Icon :icon="iconSparkles" />
+                </button>
+                <button
+                  v-if="player.currentSong"
+                  type="button"
+                  :title="player.isCurrentFavorite ? t('desktop.dock.unlike') : t('desktop.dock.like')"
+                  :aria-pressed="player.isCurrentFavorite"
+                  @click="player.toggleFavorite(player.currentSong)"
+                >
+                  <Icon :icon="player.isCurrentFavorite ? iconHeartFilled : iconHeart" :class="{ 'text-rose-400': player.isCurrentFavorite }" />
+                </button>
+              </div>
+              <button type="button" :title="t('desktop.dock.prev')" @click="player.previous()">
+                <Icon :icon="iconPlayerTrackPrevFilled" />
+              </button>
+              <button type="button" class="dt-vinyl-play" :title="t('desktop.dock.playPause')" @click="player.togglePlay()">
+                <Icon :icon="player.isPlaying ? iconPlayerPauseFilled : iconPlayerPlayFilled" />
+              </button>
+              <button type="button" :title="t('desktop.dock.next')" @click="player.next()">
+                <Icon :icon="iconPlayerTrackNextFilled" />
+              </button>
+              <div class="dt-vinyl-actions">
+                <button
+                  v-if="player.lyrics.lines.length || vinylLyricsOpen"
+                  type="button"
+                  class="dt-vinyl-toggle"
+                  data-vinyl-toggle
+                  :aria-expanded="vinylLyricsOpen"
+                  :title="t(vinylLyricsOpen ? 'desktop.stage.backToRecord' : 'desktop.stage.expandLyrics')"
+                  @click="toggleVinylLyrics"
+                >
+                  <Icon :icon="vinylLyricsOpen ? iconDisc : iconQuote" />
+                  {{ t(vinylLyricsOpen ? 'desktop.stage.backToRecord' : 'desktop.inspector.tabLyrics') }}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1264,17 +1252,23 @@ function onScrubCancel() {
           </div>
         </div>
 
-        <!-- Mode 5: Solo Monologue — One centered lyric line with reflection and left-right perspective -->
+        <!-- Mode 5: Solo Monologue — keep the light and mirror in place across lyric changes. -->
         <div
           v-else-if="desktop.immersiveMode === 'solo'"
-          class="dt-solo-stage relative w-full h-full min-h-0 flex items-center justify-center px-10 pb-8"
+          class="dt-solo-stage pointer-events-none"
+          :class="{
+            'has-line': soloLyric?.phase === 'active',
+            'is-playing': player.isPlaying && !player.isBuffering,
+            'has-motion': settings.desktopImmersiveMotion,
+          }"
           data-stage-solo-view
         >
+          <div class="dt-solo-spotlight" aria-hidden="true" />
           <div class="dt-solo-plane">
             <Transition name="dt-solo-line" mode="out-in">
               <div
                 v-if="soloLyric"
-                :key="soloLyric.key"
+                :key="`${currentTrackOffsetKey}:${soloLyric.key}`"
                 class="dt-solo-line-wrap"
                 :class="soloLyric.sizeClass"
                 data-stage-solo-lyric
@@ -1288,63 +1282,28 @@ function onScrubCancel() {
                     <div class="dt-solo-text">{{ soloLyric.text }}</div>
                   </div>
                   <div class="dt-solo-reflection" aria-hidden="true">{{ soloLyric.text }}</div>
+                  <div class="dt-solo-reflection is-far" aria-hidden="true">{{ soloLyric.text }}</div>
                 </div>
               </div>
             </Transition>
           </div>
-
         </div>
 
-        <!-- Mode 6: Ink & Rouge / 粉墨登场 — gouache splashes + single lyric at deterministic random positions -->
+        <!-- Mode 6: Ink & Rouge / 粉墨登场. Let the spray reach the screen edges behind the controls. -->
         <div
           v-else-if="desktop.immersiveMode === 'theater'"
-          class="dt-theater-stage w-full h-full min-h-0 overflow-hidden"
+          class="dt-theater-stage relative w-full h-full min-h-0 pointer-events-none"
+          :class="{ 'has-hud': hudVisible }"
           data-stage-theater-view
         >
-          <Transition name="dt-theater-line" mode="out-in">
-            <div
-              v-if="theaterLyric"
-              :key="theaterLyric.key"
-              class="dt-theater-lyric"
-              :class="theaterLyric.sizeClass"
-              :style="{
-                left: `${theaterLyric.placement.xPct}%`,
-                top: `${theaterLyric.placement.yPct}%`,
-                '--theater-rot': `${theaterLyric.placement.rotationDeg}deg`,
-                '--theater-c1': theaterLyric.colors[0],
-                '--theater-c2': theaterLyric.colors[1],
-                '--theater-c3': theaterLyric.colors[2],
-              }"
-              data-stage-theater-lyric
-            >
-              <div
-                class="dt-theater-fade"
-                :class="`is-${theaterLyric.phase}`"
-                :style="{ opacity: theaterLyric.opacity }"
-              >
-                <div class="dt-theater-motion">
-                  <div class="dt-theater-wash" aria-hidden="true">
-                    <span class="dt-theater-blob blob-a" />
-                    <span class="dt-theater-blob blob-b" />
-                    <span class="dt-theater-blob blob-c" />
-                    <span class="dt-theater-splatter splatter-a" />
-                    <span class="dt-theater-splatter splatter-b" />
-                    <span class="dt-theater-splatter splatter-c" />
-                    <span class="dt-theater-splatter splatter-d" />
-                  </div>
-                  <div class="dt-theater-copy">
-                    <div class="dt-theater-text">{{ theaterLyric.text }}</div>
-                    <div
-                      v-if="theaterLyric.translation"
-                      class="dt-theater-translation"
-                      data-stage-theater-translation
-                    >
-                      {{ theaterLyric.translation }}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <Transition name="dt-theater-line">
+            <DesktopTheaterLine
+              v-if="soloLyric"
+              :key="`${currentTrackOffsetKey}:${soloLyric.key}`"
+              :line="soloLyric"
+              :song-key="currentTrackOffsetKey"
+              :palette="player.palette"
+            />
           </Transition>
         </div>
 
@@ -1355,6 +1314,10 @@ function onScrubCancel() {
         >
           <DesktopCoverRailStage
             :active="desktop.immersiveOpen && desktop.immersiveMode === 'covers'"
+            :hud-visible="hudVisible"
+            :lyric-offset-ms="currentLyricOffsetMs"
+            :motion="settings.desktopImmersiveMotion"
+            @wake="wakeHud"
           />
         </div>
       </div>
@@ -1447,47 +1410,335 @@ function onScrubCancel() {
 </template>
 
 <style scoped>
-.dt-vinyl-disc {
+.dt-compact-hud {
+  container: stage-hud / inline-size;
+}
+
+.dt-compact-hud > button,
+.dt-compact-hud [data-stage-mode-trigger] {
+  white-space: nowrap;
+}
+
+@container stage-hud (max-width: 780px) {
+  .dt-compact-hud > button {
+    width: 36px;
+    padding-inline: 0;
+    justify-content: center;
+  }
+
+  .dt-compact-hud > button span { display: none; }
+  .dt-compact-hud > div:last-child { gap: 4px; }
+  .dt-compact-hud [data-stage-mode-trigger] { padding-inline: 10px; }
+}
+
+/* Limit the slower, softer palette treatment to the gallery. */
+.dt-gallery-background {
+  filter: saturate(0.82);
+}
+
+.dt-gallery-background :deep(.fluid-layer) {
+  transition-duration: 1.2s;
+}
+
+.dt-gallery-background :deep(.orb) {
+  animation-duration: 38s;
+}
+
+.dt-gallery-background::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 43%, transparent 24%, rgba(5, 5, 12, 0.42) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dt-gallery-background :deep(.orb) { animation: none; }
+  .dt-gallery-background :deep(.fluid-layer) { transition: none; }
+}
+
+/* Studio keeps the artwork, track details and transport on the same axis. */
+.dt-studio {
+  width: min(100%, 1540px);
+  height: 100%;
+  container: studio / size;
+  display: grid;
+  grid-template-columns: 45% minmax(0, 1fr);
+  align-items: center;
+}
+
+.dt-studio-player {
+  --studio-size: min(33cqw, 60cqh, calc(100cqh - 190px), 488px);
+  position: relative;
+  width: var(--studio-size);
+  margin: 0 auto 4cqh;
+}
+
+.dt-studio-aura {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  pointer-events: none;
+  border-radius: 50%;
+  filter: blur(68px);
+  transition: opacity .6s, transform .6s;
+}
+
+.dt-studio-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: clamp(12px, 1.4cqw, 22px);
+  overflow: hidden;
+  background: #ffffff12;
+  box-shadow: 0 22px 58px #05061757, 0 3px 12px #0002;
+  transition: transform .48s cubic-bezier(.22,1,.36,1);
+}
+
+.dt-studio-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #ffffff25;
+}
+
+.dt-studio-cover.is-paused { transform: scale(.94); }
+.dt-studio-meta { position: relative; margin-top: clamp(16px, 3cqh, 28px); }
+.dt-studio-title { font-size: clamp(20px, 1.9cqw, 29px); }
+.dt-studio-artist { font-size: clamp(14px, 1.24cqw, 18px); }
+.dt-studio-levels { width: 20%; }
+.dt-studio-levels :deep(.dt-spectrum) { gap: 2px; height: 22px; }
+.dt-studio-progress { margin-top: 14px; }
+.dt-studio-transport { margin-top: 12px; }
+.dt-studio-lyrics { min-height: 0; height: 100%; padding: 0 4cqw 4cqh 0; }
+
+@container studio (max-height: 565px) {
+  .dt-studio-meta { margin-top: 12px; }
+  .dt-studio-title { font-size: 18px; }
+  .dt-studio-artist { font-size: 13px; }
+  .dt-studio-progress, .dt-studio-transport { margin-top: 5px; }
+  .dt-studio-transport button { max-width: 42px; max-height: 42px; }
+  .dt-studio-levels :deep(.dt-spectrum) { gap: 1px; height: 18px; }
+}
+
+/* A warm, fixed pool of light casts the sleeve and platter in relief. */
+.dt-vinyl-room {
+  position: absolute;
+  inset: 0;
   background:
-    radial-gradient(circle at center, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 32%, transparent 33%),
-    repeating-radial-gradient(
-      circle at center,
-      #141720 0px,
-      #141720 2px,
-      #0c0e15 3px,
-      #1a1e2a 4px
-    );
-  box-shadow:
-    inset 0 0 28px rgba(0, 0, 0, 0.82),
-    0 24px 64px rgba(0, 0, 0, 0.62);
-  animation: dt-vinyl-rotate 22s linear infinite;
+    radial-gradient(ellipse 80% 95% at 45% 38%, transparent 18%, #080709a8 88%),
+    linear-gradient(115deg, #ffd89c26, transparent 42%),
+    radial-gradient(ellipse at 42% 30%, #473a30, #24211f 60%, #131316);
 }
 
-.dt-vinyl-disc.is-paused {
-  animation-play-state: paused;
+.dt-vinyl-room::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--stage-accent);
+  opacity: .26;
+  mask-image: radial-gradient(ellipse 56% 66% at 44% 43%, black 0%, transparent 100%);
+  transition: background-color 1.2s ease;
 }
 
-.dt-vinyl-tonearm {
-  transform-origin: 73% 14%;
-  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
-  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.48));
+.dt-vinyl {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  container: vinyl / size;
+  color: #fff6e9;
 }
 
-.dt-vinyl-tonearm.is-engaged {
-  transform: rotate(0deg);
+.dt-vinyl-scene {
+  grid-area: 1 / 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  transition: transform .6s cubic-bezier(.22,1,.36,1), opacity .32s;
 }
 
-.dt-vinyl-tonearm.is-parked {
-  transform: rotate(-28deg);
+.dt-vinyl-art {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
 }
 
-@keyframes dt-vinyl-rotate {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+.dt-vinyl-caption {
+  display: grid;
+  place-items: center;
+  --line-size: calc(clamp(17px, min(2.35cqw, 3.65cqh), 36px) * var(--caption-scale));
+  --detail-size: clamp(12px, 2.1cqh, 19px);
+  /* Reserve the same space across cues so a wrapped line never resizes the record. */
+  flex: none;
+  height: max(clamp(80px, 14cqh, 142px), calc(2.6 * var(--line-size) + var(--detail-count) * (1.35 * var(--detail-size) + 3px) + 8px));
+  width: min(86%, 1140px);
+  margin-inline: auto;
+}
+
+.dt-vinyl-caption button {
+  grid-area: 1 / 1;
+  min-width: 0;
+  max-width: 100%;
+  text-align: center;
+  text-wrap: balance;
+  cursor: pointer;
+}
+
+.dt-vinyl-caption .dt-caption-enter-active,
+.dt-vinyl-caption .dt-caption-leave-active {
+  transition: opacity .24s, transform .34s;
+}
+
+.dt-vinyl-caption strong,
+.dt-vinyl-caption span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.dt-vinyl-caption strong {
+  -webkit-line-clamp: 2;
+  color: rgb(var(--caption-rgb));
+  font-size: var(--line-size);
+  font-weight: 550;
+  line-height: 1.3;
+  letter-spacing: .015em;
+}
+
+.dt-vinyl-caption span {
+  -webkit-line-clamp: 1;
+  color: #f7ebd6bb;
+  font-size: var(--detail-size);
+  line-height: 1.35;
+  margin-top: 3px;
+}
+
+.dt-caption-enter-from { opacity: 0; transform: translateY(5px); }
+.dt-caption-leave-to { opacity: 0; transform: translateY(-5px); }
+
+.dt-vinyl-sheet {
+  grid-area: 1 / 1;
+  position: relative;
+  min-height: 0;
+  width: min(90%, 980px);
+  display: flex;
+  flex-direction: column;
+  padding-top: 2cqh;
+  margin-inline: auto;
+}
+
+.dt-vinyl.is-reading .dt-vinyl-scene {
+  opacity: .09;
+  transform: scale(.9);
+  filter: blur(14px);
+}
+
+.dt-vinyl-transport {
+  grid-area: 2 / 1;
+  width: min(62%, 680px);
+  margin-bottom: clamp(12px, 3.8cqh, 48px);
+  transition: opacity .38s;
+}
+
+.dt-vinyl.is-idle:not(:has(:focus-visible)) .dt-vinyl-transport {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dt-vinyl.is-idle:not(:has(:focus-visible)) .dt-vinyl-scene { transform: translateY(3.3cqh); }
+
+.dt-vinyl-progress {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: #fff5dfad;
+}
+
+.dt-vinyl-progress time { min-width: 36px; text-align: center; }
+.dt-vinyl-slider { position: relative; flex: 1; padding-block: 10px; cursor: pointer; touch-action: none; }
+.dt-vinyl-track { position: relative; background: #fff3dd36; height: 4px; overflow: hidden; border-radius: 8px; }
+.dt-vinyl-track i, .dt-vinyl-track b { position: absolute; inset: 0; border-radius: inherit; }
+.dt-vinyl-track i { background: #e0ae65a3; }
+.dt-vinyl-track b { background: #f8e1bf; transform-origin: left; }
+
+.dt-vinyl-slider span {
+  position: absolute;
+  bottom: 100%;
+  transform: translateX(-50%);
+  border-radius: 6px;
+  padding: 3px 9px;
+  color: #251c16;
+  background: #fff6e9;
+  white-space: nowrap;
+}
+
+.dt-vinyl-buttons {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto 1fr;
+  align-items: center;
+  column-gap: clamp(8px, 1.5cqw, 26px);
+  margin-top: 9px;
+}
+
+.dt-vinyl-buttons button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  cursor: pointer;
+  font-size: 24px;
+  border-radius: 50%;
+  transition: background-color .2s, transform .2s;
+}
+
+.dt-vinyl-buttons button:hover { background: #fff2; }
+.dt-vinyl-buttons button:active { transform: scale(.93); }
+.dt-vinyl-buttons button.dt-vinyl-play {
+  width: 50px;
+  height: 50px;
+  color: #241c15;
+  background: #fff1d9;
+  box-shadow: inset 0 1px 1px #fffc, 0 6px 14px #0003;
+}
+
+.dt-vinyl-actions { display: flex; gap: 3px; color: #f9edd6cc; }
+.dt-vinyl-actions button { font-size: 20px; }
+.dt-vinyl-actions:last-child { justify-content: flex-end; }
+.dt-vinyl-actions button.dt-vinyl-toggle {
+  font-size: 13px;
+  width: auto;
+  padding-inline: 12px;
+  border-radius: 24px;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.dt-vinyl-toggle svg { font-size: 20px; }
+.dt-vinyl-toggle[aria-expanded="true"] { color: #241c15; background: #fff1d9; }
+.dt-vinyl-buttons .dt-vinyl-toggle[aria-expanded="true"]:hover { background: #fff; }
+
+@container vinyl (max-height: 550px) {
+  .dt-vinyl-buttons { margin-top: 3px; }
+  .dt-vinyl-buttons button.dt-vinyl-play { width: 42px; height: 42px; }
+  .dt-vinyl-transport { margin-bottom: 10px; width: min(74%, 590px); }
+}
+
+.dt-vinyl.is-still * { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dt-studio-cover, .dt-studio-aura, .dt-vinyl * { transition: none; }
 }
 
 /* ---------- Solo Monologue stage mode ---------- */
@@ -1502,10 +1753,75 @@ function onScrubCancel() {
   }
 }
 
+.dt-solo-stage {
+  /* One horizon for the light, the floor and the last baseline, even on wrapped lines. */
+  --solo-horizon: 54%;
+  --solo-light: color-mix(in srgb, var(--stage-accent) 38%, #dbeaff);
+  position: absolute;
+  inset: -64px 0 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 58% 74% at 39% 39%, #395aa451, transparent 90%),
+    radial-gradient(ellipse 43% 48% at 73% 45%, #7656ae4a, transparent 94%),
+    radial-gradient(ellipse at 50% 42%, #03071952, #020515e0 87%);
+}
+
+.dt-solo-stage::before {
+  content: '';
+  position: absolute;
+  inset: var(--solo-horizon) 0 0;
+  background:
+    radial-gradient(ellipse 58% 88% at 50% -40%, var(--stage-fluid-1), transparent),
+    linear-gradient(#070e23e6, #020513f5);
+  mask-image: linear-gradient(transparent, #0004 2%, #000c 5%, black 11%);
+}
+
+.dt-solo-spotlight {
+  position: absolute;
+  inset: 0;
+  color: var(--solo-light);
+  opacity: 0.32;
+  transform: scaleX(0.82);
+}
+
+/* Feather the beam from an offscreen source and aim it at the mirror's center. */
+.dt-solo-spotlight::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--solo-horizon) + 7%);
+  transform-origin: 50% 88%;
+  transform: skewX(12deg);
+  background:
+    radial-gradient(ellipse 28% 74% at 50% -18%, currentColor, transparent),
+    linear-gradient(currentColor -22%, transparent);
+  mask-image: conic-gradient(
+    from 140deg at 50% -30%, transparent, #0001 10deg, #0006 24deg, #0009 33deg,
+    #000a 39deg, #000a 43deg, #0009 48deg, #0004 60deg, #0001 70deg, transparent 80deg
+  );
+}
+
+.dt-solo-spotlight::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 32% 0.9% at 50% calc(var(--solo-horizon) + 1%), #dceaff60, transparent),
+    radial-gradient(ellipse 45% 17% at 50% var(--solo-horizon), currentColor, #b3ceff40 57%, transparent);
+  opacity: 0.35;
+}
+
+.dt-solo-stage.has-line .dt-solo-spotlight {
+  opacity: 0.68;
+  transform: scaleX(1);
+}
+
 .dt-solo-plane {
-  width: 100%;
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--solo-horizon);
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
 }
 
@@ -1548,6 +1864,7 @@ function onScrubCancel() {
   line-height: 1.16;
   letter-spacing: -0.025em;
   text-align: center;
+  text-wrap: balance;
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1568,24 +1885,41 @@ function onScrubCancel() {
   top: calc(100% + 2px);
   left: 0;
   right: 0;
-  color: rgba(255, 255, 255, 0.28);
-  pointer-events: none;
-  user-select: none;
+  color: rgba(255, 255, 255, 0.39);
   transform: scaleY(-1);
-  transform-origin: 50% 50%;
-  filter: blur(2.2px) drop-shadow(0 2px 10px rgba(0, 0, 0, 0.35));
-  -webkit-mask-image: linear-gradient(
-    to top,
-    rgba(0, 0, 0, 0.92) 0%,
-    rgba(0, 0, 0, 0.42) 42%,
-    rgba(0, 0, 0, 0) 88%
-  );
-  mask-image: linear-gradient(
-    to top,
-    rgba(0, 0, 0, 0.92) 0%,
-    rgba(0, 0, 0, 0.42) 42%,
-    rgba(0, 0, 0, 0) 88%
-  );
+  filter: blur(0.014em);
+  mask-image: linear-gradient(to top, black 0.09em, #0009 0.24em, transparent 0.58em);
+}
+
+.dt-solo-reflection.is-far {
+  color: var(--solo-light);
+  filter: blur(0.092em);
+  mask-image: linear-gradient(to top, transparent 0.02em, #0004 0.3em, #0002 0.61em, transparent 1.1em);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dt-solo-stage.has-motion .dt-solo-spotlight {
+    transition: opacity 1100ms ease-out, transform 1400ms ease-out;
+  }
+
+  /* Smooth the player's RMS samples without repainting gradients or running another clock. */
+  .dt-solo-stage.has-motion.is-playing.has-line .dt-solo-spotlight {
+    opacity: calc(0.67 + var(--stage-energy) * 0.33);
+    transform: scaleX(calc(0.94 + var(--stage-energy) * 0.2));
+    transition-duration: 480ms, 880ms;
+  }
+
+  .dt-solo-stage.has-motion .dt-solo-reflection {
+    transition: opacity 440ms ease-out 85ms;
+  }
+
+  .dt-solo-stage.has-motion .dt-solo-reflection.is-far {
+    transition-delay: 140ms;
+  }
+
+  .dt-solo-stage.has-motion .dt-solo-line-enter-from .dt-solo-reflection {
+    opacity: 0;
+  }
 }
 
 .dt-solo-line-enter-active {
@@ -1604,245 +1938,28 @@ function onScrubCancel() {
 /* ---------- Ink & Rouge / Theater stage mode ---------- */
 .dt-theater-bg-veil {
   background:
-    radial-gradient(
-      ellipse at 50% 44%,
-      rgba(10, 13, 20, 0.32) 0%,
-      rgba(5, 7, 12, 0.76) 55%,
-      #04060a 100%
-    ),
-    linear-gradient(180deg, rgba(5, 7, 12, 0.62) 0%, rgba(5, 7, 12, 0.86) 100%);
+    radial-gradient(ellipse at 50% 44%, transparent 10%, rgba(2, 5, 10, 0.68) 100%),
+    linear-gradient(180deg, rgba(5, 10, 16, 0.7), rgba(5, 11, 17, 0.88));
 }
 
-.dt-theater-stage {
-  position: relative;
-}
-
-.dt-theater-lyric {
+.dt-theater-stage::after {
+  content: '';
   position: absolute;
-  width: fit-content;
-  max-width: min(56vw, 1080px);
-  transform: translate(-50%, -50%) rotate(var(--theater-rot, 0deg));
-  transform-origin: 50% 50%;
-}
-
-.dt-theater-fade {
-  position: relative;
-  transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity;
-}
-
-.dt-theater-fade.is-active {
-  transition-duration: 420ms;
-}
-
-.dt-theater-fade.is-fade,
-.dt-theater-fade.is-hidden {
-  transition-duration: 1800ms;
-  transition-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
-}
-
-.dt-theater-motion {
-  position: relative;
-  padding: 0.55em 1.25em 0.8em;
-  animation: dtTheaterBleedIn 820ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.dt-theater-wash {
-  position: absolute;
-  inset: -28% -14% -36%;
-  z-index: 0;
-  pointer-events: none;
-  filter: blur(16px);
-}
-
-.dt-theater-blob {
-  position: absolute;
-  display: block;
-  mix-blend-mode: screen;
-  animation: dtTheaterBloom 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity, filter;
-}
-
-.blob-a {
-  left: 2%;
-  top: 2%;
-  width: 74%;
-  height: 94%;
-  --blob-rot: -9deg;
-  --blob-opacity: 0.72;
-  border-radius: 46% 54% 60% 40% / 55% 42% 58% 45%;
-  background: radial-gradient(ellipse at 38% 42%, var(--theater-c1) 0%, transparent 72%);
-}
-
-.blob-b {
-  left: 28%;
-  top: -8%;
-  width: 62%;
-  height: 82%;
-  --blob-rot: 17deg;
-  --blob-opacity: 0.62;
-  border-radius: 58% 42% 48% 52% / 45% 55% 45% 55%;
-  background: radial-gradient(ellipse at 52% 46%, var(--theater-c2) 0%, transparent 70%);
-  animation-delay: 70ms;
-}
-
-.blob-c {
-  left: -5%;
-  top: 30%;
-  width: 50%;
-  height: 76%;
-  --blob-rot: -25deg;
-  --blob-opacity: 0.54;
-  border-radius: 42% 58% 55% 45% / 52% 40% 60% 48%;
-  background: radial-gradient(ellipse at 44% 52%, var(--theater-c3) 0%, transparent 72%);
-  animation-delay: 130ms;
-}
-
-.dt-theater-splatter {
-  position: absolute;
-  display: block;
-  border-radius: 50%;
-  background: var(--theater-c1);
-  opacity: 0.42;
-  filter: blur(1px);
-  mix-blend-mode: screen;
-  animation: dtTheaterSplat 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.splatter-a {
-  left: 2%;
-  top: 18%;
-  width: 15px;
-  height: 12px;
-  background: var(--theater-c2);
-  animation-delay: 180ms;
-}
-
-.splatter-b {
-  right: 4%;
-  top: 22%;
-  width: 10px;
-  height: 10px;
-  background: var(--theater-c3);
-  animation-delay: 230ms;
-}
-
-.splatter-c {
-  left: 12%;
-  bottom: 10%;
-  width: 8px;
-  height: 8px;
-  background: var(--theater-c1);
-  animation-delay: 280ms;
-}
-
-.splatter-d {
-  right: 12%;
-  bottom: 14%;
-  width: 6px;
-  height: 5px;
-  background: var(--theater-c2);
-  animation-delay: 320ms;
-}
-
-.dt-theater-copy {
-  position: relative;
-  z-index: 1;
-  filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.35));
-}
-
-.dt-theater-text {
-  font-family: "Kaiti SC", "STKaiti", "Songti SC", "Source Han Serif SC", "New York", Georgia, serif;
-  font-size: clamp(38px, 5.8vw, 96px);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: 0.012em;
-  text-align: center;
-  color: rgba(255, 252, 245, 0.98);
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.dt-theater-lyric.is-long .dt-theater-text {
-  font-size: clamp(30px, 4.5vw, 72px);
-}
-
-.dt-theater-lyric.is-very-long .dt-theater-text {
-  font-size: clamp(24px, 3.5vw, 56px);
-}
-
-.dt-theater-translation {
-  margin-top: 0.55em;
-  font-family: var(--dt-font-sans, -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif);
-  font-size: clamp(14px, 1.35vw, 20px);
-  font-weight: 500;
-  line-height: 1.55;
-  letter-spacing: 0.04em;
-  color: rgba(255, 247, 238, 0.72);
-  text-align: center;
-}
-
-.dt-theater-line-enter-active {
-  transition: opacity 300ms ease;
-}
-
-.dt-theater-line-enter-from {
+  inset: -64px 0 0;
+  background: linear-gradient(#040812ad, transparent 88px, transparent calc(100% - 104px), #040812ce);
   opacity: 0;
+  transition: opacity 500ms;
+}
+
+.dt-theater-stage.has-hud::after {
+  opacity: 1;
 }
 
 .dt-theater-line-leave-active {
-  transition: opacity 260ms ease, filter 260ms ease;
+  transition: opacity 170ms ease-out;
 }
 
 .dt-theater-line-leave-to {
   opacity: 0;
-  filter: blur(8px);
-}
-
-@keyframes dtTheaterBleedIn {
-  0% {
-    opacity: 0;
-    filter: blur(12px);
-    transform: scale(0.94);
-  }
-  100% {
-    opacity: 1;
-    filter: blur(0);
-    transform: scale(1);
-  }
-}
-
-@keyframes dtTheaterBloom {
-  0% {
-    opacity: 0;
-    transform: scale(0.38) rotate(var(--blob-rot, 0deg));
-    filter: blur(20px);
-  }
-  60% {
-    opacity: calc(var(--blob-opacity, 0.68) + 0.1);
-  }
-  100% {
-    opacity: var(--blob-opacity, 0.68);
-    transform: scale(1) rotate(var(--blob-rot, 0deg));
-    filter: blur(0);
-  }
-}
-
-@keyframes dtTheaterSplat {
-  0% {
-    opacity: 0;
-    transform: scale(0.2);
-  }
-  55% {
-    opacity: 0.52;
-    transform: scale(1.12);
-  }
-  100% {
-    opacity: 0.42;
-    transform: scale(1);
-  }
 }
 </style>

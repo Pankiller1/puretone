@@ -18,6 +18,7 @@ import iconX from '@iconify/icons-tabler/x';
 import iconCrown from '@iconify/icons-tabler/crown';
 import iconRefresh from '@iconify/icons-tabler/refresh';
 import iconCheck from '@iconify/icons-tabler/check';
+import iconUser from '@iconify/icons-tabler/user';
 import iconUserPlus from '@iconify/icons-tabler/user-plus';
 import iconChevronDown from '@iconify/icons-tabler/chevron-down';
 import iconChartBar from '@iconify/icons-tabler/chart-bar';
@@ -27,7 +28,6 @@ import { useAccountsStore } from '@/stores/accounts';
 import { useUiStore } from '@/stores/ui';
 import { useI18n } from '@/i18n';
 import PureToneMark from '@/components/PureToneMark.vue';
-import { isMacDesktopRuntime } from '@/platform/runtime';
 import { useDesktopStore } from './desktopState';
 
 const router = useRouter();
@@ -38,7 +38,6 @@ const desktop = useDesktopStore();
 const { t } = useI18n();
 
 const isDark = computed(() => settings.isDark);
-const isMac = computed(() => desktop.windowState.platform === 'macos' || isMacDesktopRuntime());
 const accountPopoverOpen = ref(false);
 const accountMenuRef = ref<HTMLElement | null>(null);
 
@@ -106,17 +105,18 @@ onUnmounted(() => {
 
 <template>
   <header
-    class="h-[46px] px-3.5 flex items-center justify-between gap-3 select-none shrink-0 relative z-30 bg-[var(--dt-titlebar-bg)]"
+    :class="desktop.isMac ? 'h-[54px]' : 'h-[46px]'"
+    class="px-3.5 flex items-center justify-between gap-3 select-none shrink-0 relative z-30 bg-[var(--dt-titlebar-bg)]"
     data-desktop-titlebar
     data-tauri-drag-region
     @dblclick="onTitlebarDoubleClick"
   >
     <!-- Left: macOS Native Traffic Light Inset (clean, no Windows logo clutter) | Windows Brand + Sidebar Toggle + Quiet History Nav -->
     <div
-      class="flex items-center gap-1.5 shrink-0"
-      :class="isMac ? (desktop.windowState.fullscreen ? 'pl-1.5' : 'pl-[80px]') : ''"
+      class="dt-window-nav flex items-center gap-1.5 shrink-0" data-tauri-drag-region
+      :class="desktop.isMac ? (desktop.windowState.fullscreen ? 'pl-1.5' : 'pl-[80px]') : ''"
     >
-      <div v-if="!isMac" class="flex items-center gap-2 pr-1">
+      <div v-if="!desktop.isMac" class="flex items-center gap-2 pr-1">
         <div class="flex items-center gap-2 cursor-pointer group" @click="router.push('/home')">
           <PureToneMark :size="22" class="transition-transform duration-200 group-hover:scale-105" />
           <span class="text-[13.5px] font-bold tracking-tight text-[var(--text-primary)]">{{ t('app.name') }}</span>
@@ -138,7 +138,7 @@ onUnmounted(() => {
       >
         <Icon
           :icon="desktop.sidebarCollapsed ? iconLayoutSidebarLeftExpand : iconLayoutSidebarLeftCollapse"
-          class="w-4 h-4"
+          class="w-[19px] h-[19px]"
         />
       </button>
 
@@ -149,7 +149,7 @@ onUnmounted(() => {
           :title="t('desktop.titlebar.back')"
           @click="router.back()"
         >
-          <Icon :icon="iconChevronLeft" class="w-4 h-4" />
+          <Icon :icon="iconChevronLeft" class="w-[18px] h-[18px]" />
         </button>
         <button
           type="button"
@@ -157,18 +157,18 @@ onUnmounted(() => {
           :title="t('desktop.titlebar.forward')"
           @click="router.forward()"
         >
-          <Icon :icon="iconChevronRight" class="w-4 h-4" />
+          <Icon :icon="iconChevronRight" class="w-[18px] h-[18px]" />
         </button>
       </div>
     </div>
 
-    <!-- Center: Inline Liquid Glass Search Pill + Lightweight Popover -->
-    <div class="flex-1 min-w-0 flex items-center justify-center h-full" data-tauri-drag-region>
+    <!-- The search panel sits above the scrolling sidebar so results can extend into the library. -->
+    <div :class="desktop.isMac ? 'dt-rail-search' : 'flex-1 min-w-0 flex items-center justify-center h-full'" data-tauri-drag-region>
       <DesktopSearchPopover />
     </div>
 
     <!-- Right: Optional Fullscreen + MiniPlayer + Theme + Liquid Glass Account Popover + Window Controls -->
-    <div class="flex items-center gap-1.5 shrink-0">
+    <div class="dt-window-tools flex items-center gap-1.5 shrink-0">
       <button
         v-if="settings.desktopShowTitlebarFullscreen"
         type="button"
@@ -201,7 +201,8 @@ onUnmounted(() => {
       <div ref="accountMenuRef" class="relative" data-account-popover>
         <button
           type="button"
-          class="dt-liquid-pill h-7.5 pl-1 pr-2.5 rounded-full flex items-center gap-1.5 cursor-pointer transition-all max-w-[164px]"
+          :aria-label="activeAcc?.nickname || t('desktop.titlebar.login')"
+          class="dt-account-button dt-liquid-pill h-7.5 pl-1 pr-2.5 rounded-full flex items-center gap-1.5 cursor-pointer transition-all max-w-[164px]"
           @click="onAvatarClick"
         >
           <img
@@ -214,9 +215,10 @@ onUnmounted(() => {
             v-else
             class="w-5.5 h-5.5 rounded-full bg-[var(--accent)]/16 am-accent-text text-[10px] font-bold flex items-center justify-center shrink-0"
           >
-            {{ activeAcc?.nickname?.slice(0, 1) || t('desktop.titlebar.login').slice(0, 1) }}
+            <template v-if="activeAcc?.nickname">{{ activeAcc.nickname.slice(0, 1) }}</template>
+            <Icon v-else :icon="iconUser" class="w-3.5 h-3.5" />
           </span>
-          <span class="text-[11.5px] font-semibold text-[var(--text-primary)] truncate">
+          <span class="dt-account-name text-[11.5px] font-semibold text-[var(--text-primary)] truncate">
             {{ activeAcc?.nickname || t('desktop.titlebar.login') }}
           </span>
           <Icon
@@ -339,7 +341,7 @@ onUnmounted(() => {
       </div>
 
       <!-- Windows / Linux frameless window controls -->
-      <div v-if="!isMac" class="flex items-center gap-0.5 pl-1.5 ml-0.5 border-l border-[var(--hairline)]">
+      <div v-if="!desktop.isMac" class="flex items-center gap-0.5 pl-1.5 ml-0.5 border-l border-[var(--hairline)]">
         <button
           type="button"
           class="w-7.5 h-7.5 rounded-lg border-0 bg-transparent hover:bg-[var(--dt-hover-row)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer transition-colors"

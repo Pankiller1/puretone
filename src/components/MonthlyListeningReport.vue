@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { Icon } from '@iconify/vue';
 import iconCalendar from '@iconify/icons-tabler/calendar';
 import iconChevronLeft from '@iconify/icons-tabler/chevron-left';
@@ -22,12 +22,13 @@ import { useStatsStore, type SongPlayStat } from '@/stores/stats';
 import { usePlayerStore } from '@/stores/player';
 import { useUiStore } from '@/stores/ui';
 import { useI18n } from '@/i18n';
+import { replayMonthLabel, useMonthlyReplayStore } from '@/stores/monthlyReplay';
+import ReplaySleeve from './ReplaySleeve.vue';
+import ReplayReminderSettings from './ReplayReminderSettings.vue';
 import { echoSystem } from '@/native/echoSystem';
 import {
   buildMonthlyReport,
-  formatMonthKey,
   listAvailableMonthKeys,
-  parseMonthKey,
   type MonthlyReportDay,
   type MonthlyReportHour,
 } from '@/utils/monthlyReport';
@@ -46,20 +47,6 @@ const player = usePlayerStore();
 const ui = useUiStore();
 const { t, effectiveLocale } = useI18n();
 
-const MONTH_NAMES_EN = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 const MONTH_SHORT_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAY_LABELS: Record<'zh-CN' | 'zh-TW' | 'en', string[]> = {
   'zh-CN': ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
@@ -69,19 +56,42 @@ const WEEKDAY_LABELS: Record<'zh-CN' | 'zh-TW' | 'en', string[]> = {
 
 const weekdayLabels = computed(() => WEEKDAY_LABELS[effectiveLocale.value] || WEEKDAY_LABELS['zh-CN']);
 
-const selectedMonthKey = ref(formatMonthKey(new Date()));
-const availableMonthKeys = computed(() => listAvailableMonthKeys(stats.monthly, new Date()));
-
-watch(
-  availableMonthKeys,
-  (keys) => {
-    if (!keys.length) return;
-    if (!keys.includes(selectedMonthKey.value)) {
-      selectedMonthKey.value = keys[0];
-    }
-  },
-  { immediate: true },
+const replay = useMonthlyReplayStore();
+const card = ref<HTMLElement | null>(null);
+const chapter = ref(-1);
+const chapters = [
+  'monthly.chapterRhythm', 'monthly.chapterCalendar', 'monthly.chapterFavorites', 'monthly.chapterClosing',
+] as const;
+const chosenMonth = ref('');
+const availableMonthKeys = computed(() => listAvailableMonthKeys(stats.monthly, replay.now));
+const selectedMonthKey = computed(() =>
+  availableMonthKeys.value.includes(chosenMonth.value) ? chosenMonth.value : replay.latest,
 );
+
+function focusReport() {
+  void nextTick(() => {
+    if (!card.value) return;
+    card.value.focus({ preventScroll: true });
+    card.value.scrollIntoView({ block: isNarrative.value ? 'nearest' : 'start' });
+  });
+}
+
+function showChapter(index: number) {
+  const changedView = (index < 0) !== (chapter.value < 0);
+  chapter.value = index;
+  chosenMonth.value = selectedMonthKey.value;
+  replay.acknowledge(selectedMonthKey.value);
+  if (changedView) focusReport();
+}
+
+// The invitation may open an already mounted report, or arrive before this route is loaded.
+watch(() => replay.requestedMonth, key => {
+  if (!key || !availableMonthKeys.value.includes(key)) return;
+  chosenMonth.value = key;
+  replay.requestedMonth = '';
+  if (isNarrative.value) showChapter(0);
+  else focusReport();
+}, { immediate: true });
 
 const selectedMonthIndex = computed(() => availableMonthKeys.value.indexOf(selectedMonthKey.value));
 const canGoPrevious = computed(
@@ -94,18 +104,20 @@ const canGoNext = computed(() => selectedMonthIndex.value > 0);
 function goPreviousMonth() {
   if (!canGoPrevious.value) return;
   echoSystem.haptic('selection');
-  selectedMonthKey.value = availableMonthKeys.value[selectedMonthIndex.value + 1];
+  chapter.value = -1;
+  chosenMonth.value = availableMonthKeys.value[selectedMonthIndex.value + 1];
 }
 
 function goNextMonth() {
   if (!canGoNext.value) return;
   echoSystem.haptic('selection');
-  selectedMonthKey.value = availableMonthKeys.value[selectedMonthIndex.value - 1];
+  chapter.value = -1;
+  chosenMonth.value = availableMonthKeys.value[selectedMonthIndex.value - 1];
 }
 
 const report = computed(() =>
   buildMonthlyReport(stats.monthly, selectedMonthKey.value, {
-    referenceDate: new Date(),
+    referenceDate: replay.now,
     allSongs: stats.songs,
   }),
 );
@@ -176,12 +188,7 @@ function formatDurationFromSeconds(seconds: number): string {
 }
 
 function formatMonthLabel(monthKey: string): string {
-  const parsed = parseMonthKey(monthKey);
-  if (!parsed) return monthKey;
-  if (effectiveLocale.value === 'en') {
-    return `${MONTH_NAMES_EN[parsed.month - 1]} ${parsed.year}`;
-  }
-  return `${parsed.year}年${parsed.month}月`;
+  return replayMonthLabel(monthKey, effectiveLocale.value);
 }
 
 function formatDayLabel(day: MonthlyReportDay): string {
@@ -420,18 +427,29 @@ const topArtistInitial = computed(() => {
 
 <template>
   <section
-    class="rounded-[24px] space-y-4"
+    ref="card"
+    tabindex="-1"
+    :aria-label="t('monthly.title')"
     :class="
       isNarrative
-        ? 'mr-narrative-card p-5 sm:p-6'
-        : 'bg-[var(--bg-card)] border border-[var(--hairline)] p-4 shadow-xs'
+        ? 'mr-narrative-card'
+        : 'rounded-[24px] space-y-4 bg-[var(--bg-card)] border border-[var(--hairline)] p-4 shadow-xs'
     "
     data-monthly-report-card
     :data-monthly-report-variant="variant"
   >
-    <!-- Header -->
-    <div class="flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 min-w-0">
+    <ReplaySleeve
+      v-if="isNarrative && (chapter < 0 || !report.hasActivity)"
+      :key="report.monthKey"
+      :report="report"
+      @open="showChapter(0)"
+    />
+    <div v-else class="flex items-center justify-between gap-2" :class="{ 'mr-book-header': isNarrative }">
+      <button v-if="isNarrative" type="button" class="mr-book-back" @click="showChapter(-1)">
+        <Icon :icon="iconChevronLeft" class="w-4 h-4" />
+        {{ t('monthly.backToCover') }}
+      </button>
+      <div v-else class="flex items-center gap-2 min-w-0">
         <span
           class="w-7 h-7 rounded-[9px] bg-[var(--accent)]/12 am-accent-text inline-flex items-center justify-center shrink-0"
         >
@@ -447,6 +465,7 @@ const topArtistInitial = computed(() => {
         </div>
       </div>
 
+      <span v-if="isNarrative" class="mr-book-date">{{ formatMonthLabel(report.monthKey) }}</span>
       <button
         type="button"
         class="h-7 px-2.5 rounded-full border border-[var(--hairline)] bg-[var(--bg-subtle)]/60 text-[11px] font-semibold text-[var(--text-secondary)] inline-flex items-center gap-1 shrink-0 am-tap"
@@ -458,10 +477,22 @@ const topArtistInitial = computed(() => {
         <Icon :icon="iconCopy" class="w-3.5 h-3.5" />
         <span>{{ t('monthly.copyReport') }}</span>
       </button>
+      <button
+        v-if="isNarrative" type="button" class="mr-book-next dt-spring-press" data-replay-next
+        @click="showChapter(chapter < chapters.length - 1 ? chapter + 1 : -1)"
+      >
+        {{ t(chapter < chapters.length - 1 ? 'monthly.nextChapter' : 'monthly.finish') }}
+        <Icon :icon="iconChevronRight" class="w-4 h-4" />
+      </button>
     </div>
 
     <!-- Month Navigator -->
-    <div class="flex items-center justify-between gap-2" data-monthly-month-nav>
+    <div
+      v-if="!isNarrative || chapter < 0 || !report.hasActivity"
+      class="flex flex-wrap items-center justify-between gap-3"
+      :class="{ 'mr-archive-row': isNarrative }"
+      data-monthly-month-nav
+    >
       <div class="flex items-center gap-0.5 p-0.5 rounded-xl bg-[var(--bg-subtle)]">
         <button
           type="button"
@@ -493,31 +524,30 @@ const topArtistInitial = computed(() => {
         </button>
       </div>
 
+      <ReplayReminderSettings v-if="isNarrative" />
       <span
-        v-if="report.isCurrentMonth"
+        v-else-if="report.isCurrentMonth"
         class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[var(--accent)]/12 am-accent-text whitespace-nowrap"
       >
         {{ t('monthly.currentMonthBadge') }}
       </span>
     </div>
 
-    <!-- Desktop Narrative Edition (Apple Music Replay-style chapters) -->
-    <template v-if="isNarrative">
-      <div v-if="!report.hasActivity" class="mr-story-empty" data-monthly-empty-state>
-        <span class="mr-story-empty-icon">
-          <Icon :icon="iconMusic" class="w-5 h-5" />
-        </span>
-        <div class="text-[14px] font-bold text-[var(--text-primary)]">
-          {{ t('monthly.emptyTitle') }}
-        </div>
-        <div class="text-[12px] text-[var(--text-secondary)] leading-relaxed max-w-[300px] mx-auto">
-          {{ t('monthly.emptyDesc') }}
-        </div>
-      </div>
+    <ReplayReminderSettings v-if="!isNarrative" />
 
-      <template v-else>
+    <div v-if="isNarrative && report.hasActivity && chapter >= 0" class="mr-book">
+      <nav class="mr-book-tabs" :aria-label="t('monthly.pickChapter')">
+        <button
+          v-for="(name, index) in chapters"
+          :key="name"
+          type="button"
+          :aria-current="index === chapter ? 'step' : undefined"
+          @click="showChapter(index)"
+        >{{ t(name) }}</button>
+      </nav>
+      <div :key="chapter" class="mr-book-page" :class="{ 'mr-book-intro': chapter === 0 }" aria-live="polite">
         <!-- Opening -->
-        <div class="mr-story-hero" data-monthly-narrative-hero>
+        <div v-if="chapter === 0" class="mr-story-hero" data-monthly-narrative-hero>
           <div class="mr-story-eyebrow">
             {{ formatMonthLabel(report.monthKey) }} · {{ t('monthly.title') }}
           </div>
@@ -541,10 +571,9 @@ const topArtistInitial = computed(() => {
         </div>
 
         <!-- Chapter 01: Listening Rhythm -->
-        <section class="mr-story-chapter" data-monthly-narrative-rhythm>
-          <div class="mr-chapter-kicker">{{ t('monthly.chapterRhythm') }}</div>
+        <section v-if="chapter === 0" class="mr-story-chapter" data-monthly-narrative-rhythm>
           <h3 class="mr-chapter-title">{{ t('monthly.narrativeRhythmTitle') }}</h3>
-          <p class="mr-chapter-copy">{{ narrativeRhythmCopy }}</p>
+          <p v-if="report.peakHour && report.busiestWeekday" class="mr-chapter-copy">{{ narrativeRhythmCopy }}</p>
 
           <div class="mr-story-insight-grid">
             <div class="mr-story-insight">
@@ -587,7 +616,7 @@ const topArtistInitial = computed(() => {
                 <span>{{ t('monthly.persona') }}</span>
               </div>
               <div class="mr-story-insight-value">{{ personaLabel }}</div>
-              <div class="mr-story-insight-sub">
+              <div v-if="report.timeOfDay" class="mr-story-insight-sub">
                 {{ t('monthly.personaSub', { pct: personaSharePct }) }}
               </div>
             </div>
@@ -622,10 +651,9 @@ const topArtistInitial = computed(() => {
         </section>
 
         <!-- Chapter 02: Listening Calendar -->
-        <section class="mr-story-chapter" data-monthly-narrative-calendar>
-          <div class="mr-chapter-kicker">{{ t('monthly.chapterCalendar') }}</div>
+        <section v-if="chapter === 1" class="mr-story-chapter" data-monthly-narrative-calendar>
           <h3 class="mr-chapter-title">{{ narrativeCalendarTitle }}</h3>
-          <p class="mr-chapter-copy">{{ narrativeCalendarCopy }}</p>
+          <p v-if="report.peakDay" class="mr-chapter-copy">{{ narrativeCalendarCopy }}</p>
 
           <div class="mr-story-calendar-layout">
             <div class="mr-story-calendar-panel">
@@ -711,8 +739,7 @@ const topArtistInitial = computed(() => {
         </section>
 
         <!-- Chapter 03: Favorites -->
-        <section class="mr-story-chapter" data-monthly-narrative-favorites>
-          <div class="mr-chapter-kicker">{{ t('monthly.chapterFavorites') }}</div>
+        <section v-if="chapter === 2" class="mr-story-chapter" data-monthly-narrative-favorites>
           <h3 class="mr-chapter-title">{{ t('monthly.narrativeFavoritesTitle') }}</h3>
 
           <div
@@ -773,9 +800,9 @@ const topArtistInitial = computed(() => {
         </section>
 
         <!-- Chapter 04: Closing -->
-        <section class="mr-story-chapter mr-story-closing" data-monthly-narrative-closing>
-          <div class="mr-chapter-kicker">{{ t('monthly.chapterClosing') }}</div>
+        <section v-if="chapter === 3" class="mr-story-chapter mr-story-closing" data-monthly-narrative-closing>
           <h3 class="mr-chapter-title">{{ t('monthly.narrativeClosingTitle') }}</h3>
+          <p v-if="narrativeTopSongLine" class="mr-chapter-copy">{{ narrativeTopSongLine }}</p>
           <div class="mr-story-closing-meta">
             <span class="tabular-nums">
               {{ formatDurationFromSeconds(report.totalSeconds) }} ·
@@ -787,8 +814,8 @@ const topArtistInitial = computed(() => {
             </span>
           </div>
         </section>
-      </template>
-    </template>
+      </div>
+    </div>
 
     <!-- Hero Summary -->
     <div v-if="!isNarrative" class="mr-hero rounded-[18px] p-4 relative overflow-hidden" data-monthly-hero>
@@ -1326,15 +1353,92 @@ button.mr-day-cell:active {
 
 /* ---- Desktop Narrative Edition (Apple Music Replay-style chapters) ---- */
 .mr-narrative-card {
+  overflow: hidden;
+  outline: none;
+  scroll-margin: 16px 0 108px;
   background: var(--dt-canvas-bg, var(--bg-card));
   border: 1px solid var(--dt-panel-border, var(--hairline));
   border-radius: var(--dt-radius-group, 20px);
   box-shadow: var(--dt-card-shadow, none);
 }
 
+.mr-archive-row, .mr-book-header { padding: 15px 24px; }
+.mr-book-back, .mr-book-tabs button {
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.mr-book { padding: 0 24px 20px; }
+.mr-book-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 22px;
+}
+.mr-book-tabs button {
+  border-top: 3px solid var(--hairline);
+  padding-top: 10px;
+  text-align: left;
+}
+.mr-book-back:hover, .mr-book-tabs button:hover, .mr-book-tabs [aria-current] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.mr-book-page { display: grid; gap: 24px; align-items: stretch; }
+.mr-book-page > * { min-width: 0; }
+.mr-book-header { flex-wrap: wrap; }
+.mr-book-date { flex: 1; font-size: 13px; color: var(--text-secondary); }
+.mr-book-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  cursor: pointer;
+  padding: 7px 15px;
+  color: var(--accent-fg);
+  background: var(--accent);
+  border-radius: 22px;
+  font-size: 12px;
+  font-weight: 650;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mr-book-page { animation: mr-open .33s ease-out; }
+  @keyframes mr-open { from { opacity: 0; transform: translateY(8px); } }
+}
+@container dtstage (min-width: 830px) {
+  .mr-story-hero { grid-column: 1; }
+  .mr-story-hero + .mr-story-chapter { grid-column: 2 / span 2; }
+  .mr-book-intro { grid-template-columns: 1.2fr 1fr 1fr; }
+}
+@container dtstage (max-width: 620px) {
+  .mr-archive-row, .mr-book-header { padding: 12px 16px; }
+  .mr-book { padding: 0 16px 16px; }
+  .mr-book-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+
+@media (max-height: 720px) {
+  .mr-book-header { padding-block: 10px; }
+  .mr-book { padding-bottom: 14px; }
+  .mr-book-tabs { margin-bottom: 12px; }
+  .mr-book-tabs button { padding-top: 6px; }
+  .mr-book .mr-story-calendar-layout, .mr-book .mr-story-favorites { margin-top: 10px; }
+  .mr-book .mr-story-calendar-panel { padding: 10px; gap: 4px; }
+  .mr-book .mr-day-cell { height: 26px; }
+  .mr-book .mr-story-song-row { padding-block: 5px; }
+}
 .mr-story-hero {
   position: relative;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   border-radius: var(--dt-radius-panel, 16px);
   border: 1px solid var(--hairline);
   background:
@@ -1381,19 +1485,6 @@ button.mr-day-cell:active {
   gap: 6px;
   font-size: 12px;
   font-weight: 600;
-}
-
-.mr-story-chapter {
-  padding-top: var(--dt-space-4, 16px);
-  border-top: 0.5px solid var(--hairline);
-}
-
-.mr-chapter-kicker {
-  font-size: var(--dt-text-caption, 11px);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--accent, #3456be);
 }
 
 .mr-chapter-title {
@@ -1692,8 +1783,13 @@ button.mr-day-cell:active {
 }
 
 .mr-story-closing {
-  padding-bottom: 0;
+  text-align: center;
+  padding: 64px 24px;
+  background: linear-gradient(115deg, rgba(225, 27, 59, .09), rgba(247, 163, 53, .12));
+  border-radius: 16px;
 }
+.mr-story-closing .mr-chapter-title { font-size: clamp(22px, 3cqw, 36px); }
+.mr-story-closing .mr-story-closing-meta { justify-content: center; margin-top: 24px; }
 
 .mr-story-closing-meta {
   margin-top: 12px;
@@ -1704,28 +1800,6 @@ button.mr-day-cell:active {
   gap: 10px;
   font-size: 11.5px;
   color: var(--text-secondary);
-}
-
-.mr-story-empty {
-  border: 1px dashed var(--hairline);
-  border-radius: var(--dt-radius-card, 12px);
-  padding: 28px 16px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.mr-story-empty-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: var(--bg-subtle);
-  color: var(--text-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .mr-story-empty-note {

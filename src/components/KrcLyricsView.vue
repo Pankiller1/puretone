@@ -61,6 +61,7 @@ let edgeMaskGradient: CanvasGradient | null = null;
 let viewportW = 0;
 let viewportH = 0;
 let dpr = 1;
+let layoutScale = 1;
 let docLayout: CanvasLyricDocumentLayout | null = null;
 let lineAlphas = new Float32Array(0);
 
@@ -202,12 +203,15 @@ function syncCanvasResolution(forceSnap = false) {
   const canvas = canvasRef.value;
   if (!host || !canvas) return;
 
-  const rect = host.getBoundingClientRect();
-  const nextW = Math.round(rect.width);
-  const nextH = Math.round(rect.height);
+  // Layout uses local CSS pixels. Page zoom is already reflected in the
+  // bounding rect, so only use it to size the backing buffer, never twice.
+  const nextW = host.clientWidth;
+  const nextH = host.clientHeight;
   if (nextW < 20 || nextH < 20) return;
 
-  const nextDpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 3);
+  const rect = host.getBoundingClientRect();
+  layoutScale = rect.height / nextH || 1;
+  const nextDpr = Math.min((window.devicePixelRatio || 1) * layoutScale, 3);
   const changed = nextW !== viewportW || nextH !== viewportH || nextDpr !== dpr;
   if (!changed && docLayout) return;
 
@@ -217,8 +221,6 @@ function syncCanvasResolution(forceSnap = false) {
 
   canvas.width = Math.round(viewportW * dpr);
   canvas.height = Math.round(viewportH * dpr);
-  canvas.style.width = `${viewportW}px`;
-  canvas.style.height = `${viewportH}px`;
 
   ctx2d = canvas.getContext('2d', { alpha: true });
   if (ctx2d) {
@@ -463,7 +465,7 @@ function onTouchMove(e: TouchEvent) {
 
   const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const dtMs = Math.max(4, now - lastTouchTime);
-  const deltaY = lastTouchY - t0.clientY;
+  const deltaY = (lastTouchY - t0.clientY) / layoutScale;
   lastTouchY = t0.clientY;
   lastTouchTime = now;
 
@@ -522,12 +524,16 @@ function onCanvasClick(e: MouseEvent) {
   handlePointTap(e.clientY);
 }
 
+function canvasLocalY(canvas: HTMLCanvasElement, clientY: number) {
+  const rect = canvas.getBoundingClientRect();
+  return (clientY - rect.top) * viewportH / (rect.height || viewportH || 1);
+}
+
 function onCanvasMouseMove(e: MouseEvent) {
   if (Date.now() - lastTouchEndAt < 600) return;
   const canvas = canvasRef.value;
   if (!canvas || !docLayout) return;
-  const rect = canvas.getBoundingClientRect();
-  const localY = e.clientY - rect.top;
+  const localY = canvasLocalY(canvas, e.clientY);
   const hit = hitTestLyricLine(docLayout, localY + scrollY, 10);
   const nextHover = hit ? hit.index : -1;
   if (hit && player.lyrics.lines[hit.index]) {
@@ -566,8 +572,7 @@ function handlePointTap(clientY: number) {
     emit('tapBlank');
     return;
   }
-  const rect = canvas.getBoundingClientRect();
-  const localY = clientY - rect.top;
+  const localY = canvasLocalY(canvas, clientY);
 
   const hit = hitTestLyricLine(docLayout, localY + scrollY, 14);
   if (!hit) {
@@ -612,7 +617,7 @@ function onWheel(e: WheelEvent) {
   userScrolling = true;
   alphasConverging = true;
   emit('userScroll');
-  scrollY = clampScrollY(scrollY + e.deltaY * 0.85);
+  scrollY = clampScrollY(scrollY + e.deltaY * 0.85 / layoutScale);
   scheduleAutoResume();
   drawNow();
   ensureRafRunning();

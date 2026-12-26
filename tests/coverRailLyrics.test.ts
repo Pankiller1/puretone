@@ -53,9 +53,15 @@ describe('Cover rail lyric overlay', () => {
     expect(code).toContain('align-items: center;');
     expect(code).toContain('justify-content: center;');
     expect(code).toContain('text-align: center;');
-    expect(code).toContain('calc(var(--cr-card-size, 300px) * 0.085)');
-    expect(code).toContain('calc(var(--cr-card-size, 300px) * 0.054)');
+    expect(code).toContain('calc(var(--cr-card-size) * 0.075)');
+    expect(code).toContain('calc(var(--cr-card-size) * 0.048)');
     expect(code).toContain('-webkit-line-clamp: 3;');
+    expect(code).toContain(':key="activeLyricPair.index"');
+    expect(code).toContain('displayedCurrentMs.value + props.lyricOffsetMs');
+    expect(code).toContain('v-if="browsing && slot.queueIndex === player.currentIndex"');
+    expect(code).not.toContain('if (!isFocusedCurrent.value) return 0');
+    expect(code).toContain('player.currentSong?.duration');
+    expect(code).toContain('props.hudVisible || browsing.value || scrubbing.value');
     expect(code).not.toContain('v-html');
   });
 });

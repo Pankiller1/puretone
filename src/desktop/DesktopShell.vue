@@ -938,10 +938,13 @@ onUnmounted(() => {
     @dragleave="onShellDragLeave"
     @drop="onShellDrop"
   >
-    <!-- macOS Depth-Recede Main Workspace Container (Spotify × Apple Music Inset Rounded Canvas) -->
+    <!-- Keep the browsing palette inside the workspace. The immersive stage is its sibling. -->
     <div
       class="dt-workspace-depth w-full h-full flex flex-col overflow-hidden relative bg-[var(--dt-frame-bg)]"
       :class="{
+        'dt-mac-workspace': desktop.isMac,
+        'dt-sidebar-compact': desktop.sidebarCollapsed,
+        'dt-idle-accent': settings.accentMode === 'dynamic' && !player.currentSong,
         'is-stage-open': desktop.immersiveOpen && settings.desktopImmersiveMotion,
         'dt-window-rim': !desktop.windowState.maximized && !desktop.windowState.fullscreen,
       }"
@@ -953,12 +956,14 @@ onUnmounted(() => {
       <!-- Top Frameless Unified Titlebar -->
       <DesktopTitlebar />
 
-      <!-- Classic 3-Column 16px Rounded Floating Island Workspace (Full-Height Sidebar | Rounded Editorial Stage + Compact Dock | Rounded Inspector) -->
-      <div class="flex-1 min-h-0 flex gap-2.5 px-2.5 pb-2.5 relative z-10 overflow-hidden" data-desktop-inset-workspace>
-        <!-- Left Full-Height Translucent Rounded Island Sidebar (Zero Dock Overlap!) -->
+      <div
+        class="flex-1 min-h-0 flex relative z-10 overflow-hidden"
+        :class="{ 'gap-2.5 px-2.5 pb-2.5': !desktop.isMac }"
+        data-desktop-inset-workspace
+      >
         <DesktopSidebar />
 
-        <!-- Center Rounded Editorial Canvas + Compact Floating Liquid Glass Player Capsule -->
+        <!-- Main browsing area -->
         <main
           class="dt-content-stage dt-canvas-panel flex-1 min-w-0 h-full relative overflow-hidden flex flex-col"
           data-desktop-rounded-canvas

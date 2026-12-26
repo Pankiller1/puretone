@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { compileTemplate, parse as parseSfc } from 'vue/compiler-sfc';
 import { useDesktopStore } from '@/desktop/desktopState';
@@ -57,6 +57,37 @@ describe('MELUNE Desktop Shell (Apple Music Tahoe x EchoMusic) & Rust IPC Contra
 
     for (const cmd of commandNames) {
       expect(libRs, `Tauri command "${cmd}" missing in src-tauri/src/lib.rs`).toContain(cmd);
+    }
+  });
+
+  it('mounts a single permanent player at the bottom of the browsing area on every desktop', () => {
+    const shell = parseSfc(read('src/desktop/DesktopShell.vue')).descriptor.template!.content;
+    expect(shell.match(/<DesktopPlayerDock\b/g)).toHaveLength(1);
+    const host = shell.match(/<div\b[^>]*data-desktop-centered-dock-host[^>]*>/)?.[0];
+    expect(host).toContain('bottom-0');
+    expect(host).not.toContain('v-if');
+    expect(shell).toMatch(/data-desktop-centered-dock-host[\s\S]*<DesktopPlayerDock \/>[\s\S]*<\/main>/);
+  });
+
+  it.each([
+    ['macos', 1320, false],
+    ['windows', 1320, true],
+    ['windows', 980, false],
+  ] as const)('sets the initial inspector for %s at %i px and keeps it user-controlled', (os, width, open) => {
+    vi.stubGlobal('window', { location: { search: `?desktop=1&os=${os}` }, innerWidth: width });
+    try {
+      setActivePinia(createPinia());
+      const desktop = useDesktopStore();
+      expect(desktop.isMac).toBe(os === 'macos');
+      expect(desktop.inspectorOpen).toBe(open);
+      desktop.toggleInspector('queue');
+      expect(desktop.inspectorOpen).toBe(true);
+      desktop.toggleSidebar();
+      expect(desktop.inspectorTab).toBe('queue');
+      desktop.toggleInspector('queue');
+      expect(desktop.inspectorOpen).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 

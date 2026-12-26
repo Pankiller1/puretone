@@ -40,6 +40,7 @@ import ComplianceDisclaimerModal, {
 const FoliaPortraitWallStage = defineAsyncComponent(() => import('@/components/FoliaPortraitWallStage.vue'));
 const AudioEffectSheet = defineAsyncComponent(() => import('@/components/AudioEffectSheet.vue'));
 const AccountVipSheet = defineAsyncComponent(() => import('@/components/AccountVipSheet.vue'));
+const ReplayDelivery = defineAsyncComponent(() => import('@/components/ReplayDelivery.vue'));
 const LoginModal = defineAsyncComponent(() => import('@/components/LoginModal.vue'));
 const SongActionSheet = defineAsyncComponent(() => import('@/components/SongActionSheet.vue'));
 const AddToPlaylistSheet = defineAsyncComponent(() => import('@/components/AddToPlaylistSheet.vue'));
@@ -80,6 +81,7 @@ const accounts = useAccountsStore();
 const plugins = usePluginsStore();
 const player = usePlayerStore();
 const stats = useStatsStore();
+const statsReady = ref(false);
 const ui = useUiStore();
 const network = useNetworkStore();
 const connect = useConnectStore();
@@ -846,7 +848,8 @@ onMounted(async () => {
 
   // Stage 1 deferred non-blocking local hydration (stats + chunked plugin sandbox boot) after first paint!
   setTimeout(() => {
-    void Promise.all([stats.hydrate(), plugins.hydrate(resolvedAppVersion)]);
+    void stats.hydrate().then(() => { statsReady.value = true; });
+    void plugins.hydrate(resolvedAppVersion);
   }, 110);
 
   await echoSystem.onHardwareBack(() => {
@@ -915,6 +918,10 @@ onMounted(async () => {
     <AppShell v-if="complianceReady" />
     <NowPlayingSheet />
   </template>
+  <ReplayDelivery
+    v-if="complianceReady && statsReady && !tvMode && !carMode"
+    :desktop-mode="desktopMode"
+  />
   <FoliaPortraitWallStage v-if="mountedOverlays.portraitWall" />
   <AudioEffectSheet v-if="mountedOverlays.audioEffect" />
   <AccountVipSheet v-if="mountedOverlays.accountVip" />

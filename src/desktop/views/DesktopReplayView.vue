@@ -150,17 +150,7 @@ async function onRefreshProfile() {
     <div class="dt-stage-container max-w-[1280px] mx-auto space-y-6 relative z-10">
       <!-- Apple Music Minimalist Page Header -->
       <header class="dt-page-header">
-        <div class="min-w-0">
-          <h1 class="dt-apple-title">{{ t('desktop.account.title') }}</h1>
-          <p class="text-[13px] text-[var(--text-secondary)] mt-1.5 mb-0">
-            {{
-              active
-                ? `${t('desktop.library.replayTitle')} · ${stats.totalPlays} ${t('stats.songUnit')} · ${localDurationLabel}`
-                : t('desktop.account.notLoggedInHint')
-            }}
-          </p>
-        </div>
-
+        <h1 class="dt-apple-title">{{ t('desktop.nav.replay') }}</h1>
         <div class="flex items-center gap-2 shrink-0">
           <button
             v-if="active"
@@ -193,6 +183,8 @@ async function onRefreshProfile() {
           </button>
         </div>
       </header>
+
+      <MonthlyListeningReport variant="narrative" />
 
       <!-- Apple ID Minimalist Editorial Profile Banner (Zero Gaudy Colored Boxes!) -->
       <section
@@ -316,10 +308,6 @@ async function onRefreshProfile() {
         <div class="space-y-6 min-w-0">
           <div class="dt-replay-chart min-w-0">
             <ListeningStatsChart />
-          </div>
-
-          <div class="dt-replay-monthly min-w-0">
-            <MonthlyListeningReport variant="narrative" />
           </div>
 
           <section

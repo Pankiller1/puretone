@@ -3,7 +3,10 @@ import path from 'node:path';
 import { compileTemplate, parse as parseSfc } from 'vue/compiler-sfc';
 import { describe, expect, it } from 'vitest';
 import {
+  COVER_RAIL_CAPACITY,
   COVER_RAIL_PITCH_RATIO,
+  coverRailIndex,
+  nearestCoverRailPosition,
   applyCoverRailOverscroll,
   buildCoverRailSlotTransform,
   buildCoverRailTiltTransform,
@@ -26,14 +29,9 @@ describe('Desktop macOS Cover Gallery (Cover Rail) Immersive Stage Mode', () => 
     expect(clampCoverRailIndex(99, 10)).toBe(9);
     expect(clampCoverRailIndex(3, 0)).toBe(0);
 
-    expect(getCoverRailVisibleRange(0, 12)).toEqual({ start: 0, end: 5 });
-    expect(getCoverRailVisibleRange(5, 10)).toEqual({ start: 0, end: 9 });
-    expect(getCoverRailVisibleRange(9, 10)).toEqual({ start: 4, end: 9 });
-    expect(getCoverRailVisibleRange(5, 3)).toEqual({ start: 0, end: 2 });
-
-    expect(computeCoverRailCardSize(1320, 600)).toBe(330);
-    expect(computeCoverRailCardSize(980, 360)).toBe(238);
-    expect(computeCoverRailCardSize(1600, 900)).toBe(400);
+    expect(computeCoverRailCardSize(1320, 600)).toBe(396);
+    expect(computeCoverRailCardSize(980, 360)).toBe(281);
+    expect(computeCoverRailCardSize(1600, 900)).toBe(480);
     expect(computeCoverRailCardSize(0, 0)).toBe(300);
 
     const pitch = 300 * COVER_RAIL_PITCH_RATIO;
@@ -59,7 +57,7 @@ describe('Desktop macOS Cover Gallery (Cover Rail) Immersive Stage Mode', () => 
     expect(buildCoverRailTiltTransform(right1)).toBe('perspective(1200px) rotateY(-10.00deg)');
 
     const left2 = computeCoverRailCardTransform(-2, pitch);
-    expect(left2.tx).toBeCloseTo(-2 * pitch, 5);
+    expect(left2.tx).toBeCloseTo(-1.8 * pitch, 5);
     expect(left2.ty).toBe(18);
     expect(left2.scale).toBeCloseTo(0.74, 5);
     expect(left2.rotateYDeg).toBe(17);
@@ -75,18 +73,56 @@ describe('Desktop macOS Cover Gallery (Cover Rail) Immersive Stage Mode', () => 
     expect(right4.opacity).toBeCloseTo(0.68, 5);
     expect(right4.ty).toBe(32);
 
-    const right5 = computeCoverRailCardTransform(5, pitch);
-    expect(right5.opacity).toBeCloseTo(0.48, 5);
-    expect(right5.scale).toBeCloseTo(0.49, 5);
-    expect(right5.rotateYDeg).toBe(-31);
-
-    const farRight = computeCoverRailCardTransform(6, pitch);
-    expect(farRight.opacity).toBe(0);
-    expect(farRight.scale).toBeCloseTo(0.44, 5);
-    expect(farRight.rotateYDeg).toBe(-33);
+    expect(right1.blurPx).toBe(0);
+    expect(right4.blurPx).toBeGreaterThan(right3.blurPx);
+    expect(computeCoverRailCardTransform(4.5, pitch).opacity).toBe(0);
   });
 
-  it('2. Boundary rubber-band overscroll stops and springs back; snap target never wraps', () => {
+  it('shows nine distinct slots even at either end, preserving shuffle order across the seam', () => {
+    expect(COVER_RAIL_CAPACITY).toBe(9);
+    const order = [8, 1, 6, 3, 5, 2, 7, 4, 0];
+    for (const center of [-18, -1, 0, 4, 8, 9, 20]) {
+      const { start, end } = getCoverRailVisibleRange(center, order.length);
+      expect(start).toBe(center - 4);
+      expect(end).toBe(center + 4);
+      const queueIndices = Array.from({ length: end - start + 1 }, (_, i) =>
+        order[coverRailIndex(start + i, order.length)],
+      );
+      expect(new Set(queueIndices).size).toBe(9);
+      expect(queueIndices[4]).toBe(order[(center + 18) % 9]);
+    }
+    expect(coverRailIndex(-1, 12)).toBe(11);
+    expect(coverRailIndex(12, 12)).toBe(0);
+    expect(nearestCoverRailPosition(0, 11.8, 12)).toBe(12);
+    expect(nearestCoverRailPosition(11, 0, 12)).toBe(-1);
+    expect(computeCoverRailSnapTarget(-1.2, 0, 11)).toBe(-1);
+    expect(applyCoverRailOverscroll(12, 11)).toBe(12);
+  });
+
+  it('leaves all four neighbours visible at typical viewport sizes with progressively tighter gaps', () => {
+    for (const [width, height] of [[710, 280], [936, 385], [1264, 592], [1860, 846]]) {
+      const size = computeCoverRailCardSize(width, height);
+      let outer = size / 2;
+      let lastX = 0;
+      let lastGap = Infinity;
+      for (let index = 1; index <= 4; index++) {
+        const card = computeCoverRailCardTransform(index, size * COVER_RAIL_PITCH_RATIO);
+        const edge = card.tx + size * card.scale / 2;
+        expect(edge).toBeGreaterThan(outer + 0.12 * size);
+        expect(edge).toBeLessThan(width / 2);
+        expect(card.tx - lastX).toBeLessThan(lastGap);
+        lastGap = card.tx - lastX;
+        lastX = card.tx;
+        outer = edge;
+      }
+    }
+  });
+
+  it('2. Short queues do not duplicate songs and keep their rubber-band endpoints', () => {
+    expect(getCoverRailVisibleRange(0, 0)).toEqual({ start: 0, end: -1 });
+    expect(getCoverRailVisibleRange(5, 3)).toEqual({ start: 0, end: 2 });
+    expect(coverRailIndex(-1, 3)).toBe(0);
+    expect(coverRailIndex(3, 3)).toBe(2);
     expect(applyCoverRailOverscroll(2.4, 5)).toBe(2.4);
     expect(applyCoverRailOverscroll(-1, 5)).toBeCloseTo(-0.26, 6);
     expect(applyCoverRailOverscroll(6, 5)).toBeCloseTo(5.26, 6);
@@ -165,7 +201,8 @@ describe('Desktop macOS Cover Gallery (Cover Rail) Immersive Stage Mode', () => 
     );
     expect(code).toContain("springToIndex(next, 0, { commit: false });");
     expect(code).toContain("springToIndex(position, 0, { commit: true });");
-    expect(code).toContain("springToIndex(currentDisplayPosition.value, 0, { commit: false });");
+    expect(code).toContain('nearestCoverRailPosition(currentDisplayPosition.value, focusPos, displayOrder.value.length)');
+    expect(code).toContain('springToIndex(nearest, 0, { commit: false });');
   });
 
   it('5. Immersive stage mode selector is a click-to-expand menu that scales to future modes', () => {

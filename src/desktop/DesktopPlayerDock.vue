@@ -8,6 +8,7 @@ import iconPlayerTrackPrevFilled from '@iconify/icons-tabler/player-track-prev-f
 import iconPlayerTrackNextFilled from '@iconify/icons-tabler/player-track-next-filled';
 import iconHeart from '@iconify/icons-tabler/heart';
 import iconHeartFilled from '@iconify/icons-tabler/heart-filled';
+import iconRestore from '@iconify/icons-tabler/rotate';
 import iconRepeat from '@iconify/icons-tabler/repeat';
 import iconRepeatOnce from '@iconify/icons-tabler/repeat-once';
 import iconArrowsShuffle from '@iconify/icons-tabler/arrows-shuffle';
@@ -404,7 +405,7 @@ onUnmounted(() => {
     <!-- Floating Dock Popovers MUST live outside .dt-player-dock (.dt-player-dock > * uses position:relative; z-index:1 for optical refraction!) -->
     <!-- Anchored EchoMusic-style Audio FX & EQ Floating Popover -->
     <div
-      class="absolute left-1/2 -translate-x-1/2 bottom-[80px] z-[96] pointer-events-auto"
+      class="absolute left-1/2 -translate-x-1/2 z-[96] pointer-events-auto"
       data-dock-popover-layer="audioFx"
     >
       <DesktopAudioFxPopover
@@ -416,7 +417,7 @@ onUnmounted(() => {
 
     <!-- Anchored Quality / Transition / Speed / Sleep Timer Floating Popover -->
     <div
-      class="absolute left-2 bottom-[80px] z-[96] pointer-events-auto"
+      class="absolute left-2 z-[96] pointer-events-auto"
       data-dock-popover-layer="playbackOptions"
     >
       <DesktopPlaybackOptionsPopover :open="desktop.activeDockPopover === 'playbackOptions'" />
@@ -424,7 +425,7 @@ onUnmounted(() => {
 
     <!-- Anchored MELUNE Connect Zero-Friction Device Handoff Popover -->
     <div
-      class="absolute right-2 bottom-[80px] z-[96] pointer-events-auto"
+      class="absolute right-2 z-[96] pointer-events-auto"
       data-dock-popover-layer="connect"
     >
       <DesktopConnectPopover :open="desktop.activeDockPopover === 'connect'" />
@@ -432,7 +433,7 @@ onUnmounted(() => {
 
     <!-- Anchored Audio Output Device Switcher Popover (isolated above optical lens rim!) -->
     <div
-      class="absolute right-2 bottom-[80px] z-[96] pointer-events-auto"
+      class="absolute right-2 z-[96] pointer-events-auto"
       data-dock-popover-layer="outputDevice"
     >
       <Transition name="dt-popover">
@@ -479,8 +480,8 @@ onUnmounted(() => {
       data-desktop-floating-dock-capsule
     >
       <!-- Left: Artwork (click -> Immersive Stage) with Cover Breathing Aura + Track Info + Heart + Honest Quality Badge -->
-      <div class="min-w-0 flex items-center gap-3">
-        <div class="relative shrink-0">
+      <div class="dt-dock-track min-w-0 flex items-center gap-3">
+        <div class="relative shrink-0 flex">
           <div
             v-if="song"
             class="dt-dock-cover-aura"
@@ -521,6 +522,7 @@ onUnmounted(() => {
               type="button"
               class="block w-full text-[13.5px] font-semibold text-[var(--text-primary)] truncate border-0 bg-transparent p-0 text-left hover:underline cursor-pointer leading-snug"
               :title="song ? song.title : t('app.fullName')"
+              :disabled="!song"
               data-dock-song-title
               @click="song && desktop.openImmersive(undefined, dockArtRef, dockMetaRef)"
             >
@@ -583,7 +585,7 @@ onUnmounted(() => {
       </div>
 
       <!-- Center: Transport Controls + Precision 60fps Interactive Scrubber -->
-      <div class="min-w-0 flex flex-col items-center justify-center gap-1.5">
+      <div class="dt-dock-controls min-w-0 flex flex-col items-center justify-center gap-1.5">
         <div class="dt-dock-transport-row flex items-center gap-3">
           <button
             type="button"
@@ -597,6 +599,7 @@ onUnmounted(() => {
           <button
             type="button"
             class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-[var(--dt-hover-row)] text-[var(--text-primary)] flex items-center justify-center cursor-pointer transition-colors"
+            :disabled="!player.queue.length"
             :title="t('desktop.dock.prev')"
             @click="player.previous()"
           >
@@ -606,6 +609,7 @@ onUnmounted(() => {
           <button
             type="button"
             class="dt-spring-press w-9 h-9 rounded-full border-0 bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:scale-[1.06] active:scale-95 flex items-center justify-center cursor-pointer transition-transform shadow-sm"
+            :disabled="!song"
             :title="t('desktop.dock.playPause')"
             @click="player.togglePlay()"
           >
@@ -621,6 +625,7 @@ onUnmounted(() => {
           <button
             type="button"
             class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-[var(--dt-hover-row)] text-[var(--text-primary)] flex items-center justify-center cursor-pointer transition-colors"
+            :disabled="!player.queue.length"
             :title="t('desktop.dock.next')"
             @click="player.next()"
           >
@@ -648,17 +653,17 @@ onUnmounted(() => {
           <button
             v-if="player.activeSongEffectId !== 'off'"
             type="button"
-            class="h-6 px-2.5 rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/12 am-accent-text hover:bg-[var(--accent)]/20 text-[10.5px] font-semibold flex items-center gap-1 cursor-pointer transition-all dt-spring-press shrink-0"
-            :title="t('desktop.dock.restoreOriginalHint')"
+            class="w-6.5 h-6.5 rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/12 am-accent-text hover:bg-[var(--accent)]/20 flex items-center justify-center cursor-pointer dt-spring-press shrink-0"
+            :aria-label="t('desktop.dock.restoreOriginal')"
+            :title="[player.activeSongEffectLabel || t('desktop.dock.effectActive'), t('desktop.dock.restoreOriginalHint')].join(' · ')"
             data-desktop-restore-original-pill
             @click="player.applySongEffect('off')"
           >
-            <span>{{ player.activeSongEffectLabel || t('desktop.dock.effectActive') }}</span>
-            <span class="opacity-70">· {{ t('desktop.dock.restoreOriginal') }}</span>
+            <Icon :icon="iconRestore" class="w-4 h-4" />
           </button>
         </div>
 
-        <div class="w-full max-w-[460px] flex items-center gap-2">
+        <div class="dt-dock-timeline w-full max-w-[460px] flex items-center gap-2">
           <span class="w-9 text-right text-[10.5px] font-medium tabular-nums text-[var(--text-tertiary)] shrink-0">
             {{ formatTime(displayedCurrentMs) }}
           </span>
@@ -877,8 +882,22 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.dt-dock-shell {
+[data-desktop-player-dock] {
   container-type: inline-size;
+  --dock-height: 70px;
+}
+
+[data-dock-popover-layer] {
+  bottom: calc(100% + 10px);
+}
+
+/* Fit the panel in the space above the dock, including at larger UI scales. */
+[data-dock-popover-layer] :deep(.dt-popover) {
+  max-height: calc(100cqh - var(--dock-height) - 32px);
+  max-width: calc(100cqi - 8px);
+}
+
+.dt-dock-shell {
   display: grid;
   grid-template-columns: minmax(204px, 1.08fr) minmax(228px, 1.18fr) auto;
   align-items: center;
@@ -902,11 +921,25 @@ onUnmounted(() => {
   height: 46px;
 }
 
+.dt-dock-transport-row {
+  max-width: 100%;
+}
+
+.dt-dock-transport-row > button:disabled,
+[data-dock-song-title]:disabled {
+  cursor: default;
+  opacity: 0.6;
+  text-decoration: none;
+}
+
 @container (max-width: 860px) {
   .dt-dock-shell {
     grid-template-columns: minmax(164px, 0.96fr) minmax(204px, 1.2fr) auto;
     gap: 8px;
     padding-inline: 11px;
+  }
+  .dt-dock-transport-row {
+    gap: 8px;
   }
   .dt-dock-art {
     width: 42px;
@@ -941,7 +974,7 @@ onUnmounted(() => {
     height: 40px;
   }
   .dt-dock-transport-row {
-    gap: 6px;
+    gap: 4px;
   }
   .dt-dock-util-btn {
     width: 26px;
@@ -968,19 +1001,43 @@ onUnmounted(() => {
   .dt-dock-vol-slider {
     display: none;
   }
+  .dt-dock-track {
+    gap: 5px;
+  }
 }
 
-@container (max-width: 500px) {
+/* Keep the track and transport usable with a narrow library or enlarged UI. */
+@container (max-width: 550px) {
+  .dt-dock-shell,
+  [data-dock-popover-layer] {
+    --dock-height: 90px;
+  }
   .dt-dock-shell {
-    grid-template-columns: minmax(104px, 0.82fr) minmax(160px, 1.2fr) auto;
-    gap: 6px;
-    padding-inline: 9px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 6px;
+    height: var(--dock-height);
+    padding: 6px 10px;
+  }
+  .dt-dock-controls {
+    grid-area: 2 / 1 / 3 / -1;
+    flex-direction: row;
+    gap: 10px;
+  }
+  .dt-dock-transport-row {
+    flex-shrink: 0;
+    gap: 2px;
   }
   .dt-dock-art {
     width: 36px;
     height: 36px;
   }
-  .dt-dock-vol-wrap {
+}
+
+@container (max-width: 500px) {
+  [data-dock-popover-layer] :deep([data-audiofx-song-grid]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dt-dock-timeline > span {
     display: none;
   }
 }

@@ -17,6 +17,8 @@ import {
   buildCoverRailSlotTransform,
   buildCoverRailTiltTransform,
   clampCoverRailIndex,
+  coverRailIndex,
+  nearestCoverRailPosition,
   computeCoverRailCardSize,
   computeCoverRailCardTransform,
   computeCoverRailSnapTarget,
@@ -25,7 +27,17 @@ import {
 
 const props = defineProps<{
   active: boolean;
+  hudVisible: boolean;
+  lyricOffsetMs: number;
+  motion: boolean;
 }>();
+
+const emit = defineEmits<{ wake: [] }>();
+const motionQuery = typeof window !== 'undefined' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+const reduceMotion = ref(Boolean(motionQuery?.matches));
+function syncMotion() {
+  reduceMotion.value = Boolean(motionQuery?.matches);
+}
 
 const player = usePlayerStore();
 const { t } = useI18n();
@@ -71,6 +83,7 @@ const currentDisplayPosition = computed(() => {
 const railWindowCenter = ref(Math.max(0, currentDisplayPosition.value));
 
 let pitchPx = 300 * COVER_RAIL_PITCH_RATIO;
+let inputPitchPx = pitchPx;
 
 interface CardDomRefs {
   slot: HTMLElement;
@@ -94,7 +107,7 @@ const visibleSlots = computed(() => {
     fallbackColor: string;
   }> = [];
   for (let position = range.start; position <= range.end; position += 1) {
-    const queueIndex = order[position];
+    const queueIndex = order[coverRailIndex(position, total)];
     const song = player.queue[queueIndex];
     if (!song) continue;
     list.push({
@@ -107,7 +120,7 @@ const visibleSlots = computed(() => {
   return list;
 });
 
-const focusedIndex = computed(() => clampCoverRailIndex(railWindowCenter.value, displayOrder.value.length));
+const focusedIndex = computed(() => coverRailIndex(railWindowCenter.value, displayOrder.value.length));
 const focusedQueueIndex = computed(() => displayOrder.value[focusedIndex.value] ?? -1);
 const focusedSong = computed(() => {
   const queue = player.queue;
@@ -119,40 +132,31 @@ const isFocusedCurrent = computed(
   () => Boolean(focusedSong.value) && focusedQueueIndex.value === player.currentIndex,
 );
 
-const durationMs = computed(() => {
-  const songDuration = Math.max(0, Number(focusedSong.value?.duration || 0) * 1000);
-  if (isFocusedCurrent.value) {
-    return Math.max(0, Number(player.durationMs) || songDuration);
-  }
-  return songDuration;
-});
-
+// The gallery can preview a different song while the transport and time
+// continue to describe the track that is actually playing.
+const browsing = computed(() => !isFocusedCurrent.value && Boolean(player.currentSong));
+const showControls = computed(() => props.hudVisible || browsing.value || scrubbing.value);
+const playLabel = computed(() => browsing.value
+  ? `${t('common.play')} · ${focusedSong.value?.title}`
+  : t('desktop.dock.playPause'),
+);
+const durationMs = computed(() =>
+  Math.max(0, player.durationMs || (player.currentSong?.duration || 0) * 1000),
+);
 const displayedCurrentMs = computed(() => {
-  if (scrubbing.value && isFocusedCurrent.value) {
-    return Math.round(scrubRatio.value * durationMs.value);
-  }
-  if (!isFocusedCurrent.value) return 0;
-  // Touch reactive timeline so this recomputes as playback progresses.
-  void player.currentTimeMs;
-  const interp = player.getInterpolatedTimeMs();
-  return Math.max(0, Math.min(durationMs.value, interp));
+  if (scrubbing.value) return Math.round(scrubRatio.value * durationMs.value);
+  const time = player.getInterpolatedTimeMs();
+  return Math.max(0, durationMs.value ? Math.min(durationMs.value, time) : time);
 });
-
-const progressRatio = computed(() => {
-  if (scrubbing.value && isFocusedCurrent.value) return scrubRatio.value;
-  if (!isFocusedCurrent.value || durationMs.value <= 0) return 0;
-  return Math.max(0, Math.min(1, displayedCurrentMs.value / durationMs.value));
-});
+const progressRatio = computed(() =>
+  durationMs.value > 0 ? displayedCurrentMs.value / durationMs.value : 0,
+);
 
 const activeLyricPair = computed(() => {
   if (!isFocusedCurrent.value) return null;
   const lines = player.lyrics?.lines || [];
   if (!lines.length) return null;
-  const positionMs =
-    scrubbing.value && isFocusedCurrent.value
-      ? Math.round(scrubRatio.value * durationMs.value)
-      : displayedCurrentMs.value;
-  return getActiveLyricPair(lines, positionMs);
+  return getActiveLyricPair(lines, displayedCurrentMs.value + props.lyricOffsetMs);
 });
 
 function formatTime(ms: number): string {
@@ -217,8 +221,11 @@ function applyCardTransforms() {
     if (entry.shade) {
       entry.shade.style.opacity = transform.shadeOpacity.toFixed(3);
     }
-    entry.slot.classList.toggle('is-center', Math.abs(idx - focusPos) < 0.5);
-    entry.slot.classList.toggle('is-playing-card', idx === currentDisplayPosition.value);
+    entry.tilt.style.filter = transform.blurPx > 0 ? `blur(${transform.blurPx.toFixed(2)}px)` : 'none';
+    const distance = Math.abs(transform.offset);
+    entry.slot.style.setProperty('--cr-caption-opacity', String(Math.max(0, 1 - distance * 2)));
+    entry.slot.classList.toggle('is-center', distance < 0.5);
+    entry.slot.classList.toggle('is-left', idx < focusPos);
   });
 }
 
@@ -226,14 +233,16 @@ function measureDeck() {
   const deck = deckRef.value;
   if (!deck) return;
   const rect = deck.getBoundingClientRect();
-  const width = Math.round(rect.width || deck.clientWidth);
-  const height = Math.round(rect.height || deck.clientHeight);
+  const width = deck.clientWidth;
+  const height = deck.clientHeight;
   if (width < 80 || height < 80) return;
   const nextSize = computeCoverRailCardSize(width, height);
   if (nextSize !== cardSizePx.value) {
     cardSizePx.value = nextSize;
   }
+  // DOM pointer and wheel deltas are in viewport pixels even at 130% UI zoom.
   pitchPx = nextSize * COVER_RAIL_PITCH_RATIO;
+  inputPitchPx = pitchPx * (rect.width / width);
   markDirty();
 }
 
@@ -243,7 +252,7 @@ function markDirty() {
 }
 
 function isBrowsingAwayFromCurrent() {
-  const currentPos = currentDisplayPosition.value;
+  const currentPos = nearestCoverRailPosition(currentDisplayPosition.value, focusPos, displayOrder.value.length);
   const pendingTarget = targetIndex !== null ? targetIndex : focusPos;
   return Math.abs(pendingTarget - currentPos) > 0.01 || Math.abs(focusPos - currentPos) > 0.01;
 }
@@ -257,7 +266,7 @@ function clearBrowseReturnTimer() {
 
 function runBrowseReturnCheck() {
   browseReturnTimer = null;
-  if (!props.active || isDragging || wheelActive) return;
+  if (!props.active || isDragging || wheelActive || scrubbing.value) return;
   const idleFor = Date.now() - browseActivityAt;
   if (idleFor < BROWSE_IDLE_RETURN_MS - 20) {
     browseReturnTimer = setTimeout(
@@ -267,11 +276,11 @@ function runBrowseReturnCheck() {
     return;
   }
   if (!isBrowsingAwayFromCurrent()) return;
-  springToIndex(currentDisplayPosition.value, 0, { commit: false });
+  returnToCurrent();
 }
 
 function scheduleBrowseReturn() {
-  if (!props.active || isDragging || wheelActive) return;
+  if (!props.active || isDragging || wheelActive || scrubbing.value) return;
   if (!isBrowsingAwayFromCurrent()) {
     clearBrowseReturnTimer();
     return;
@@ -342,7 +351,7 @@ function stepFrame(now: number) {
 function syncDetent() {
   const total = displayOrder.value.length;
   if (!total) return;
-  const rounded = clampCoverRailIndex(focusPos, total);
+  const rounded = computeCoverRailSnapTarget(focusPos, 0, maxIndex.value);
   if (rounded !== railWindowCenter.value) {
     railWindowCenter.value = rounded;
   }
@@ -354,8 +363,8 @@ function syncDetent() {
 
 function commitPlayback(position: number) {
   const total = displayOrder.value.length;
-  if (position < 0 || position >= total) return;
-  const queueIndex = displayOrder.value[position];
+  if (!total) return;
+  const queueIndex = displayOrder.value[coverRailIndex(position, total)];
   if (queueIndex === undefined || queueIndex === player.currentIndex) return;
   echoSystem.haptic('medium');
   void player.playQueueIndex(queueIndex, { autoPlay: true, manualCrossfade: true });
@@ -368,7 +377,13 @@ function springToIndex(
 ) {
   const total = displayOrder.value.length;
   if (!total) return;
-  const target = clampCoverRailIndex(rawIndex, total);
+  // Input positions already include their direction across the queue boundary.
+  const target = computeCoverRailSnapTarget(rawIndex, 0, maxIndex.value);
+  if (!props.motion || reduceMotion.value) {
+    snapToIndexImmediate(target);
+    if (options.commit) commitPlayback(target);
+    return;
+  }
   targetIndex = target;
   velocity = Math.max(-16, Math.min(16, Number(initialVelocity) || 0));
   if (options.commit) {
@@ -381,8 +396,8 @@ function snapToIndexImmediate(rawIndex: number) {
   stopRaf();
   cancelWheel();
   const total = displayOrder.value.length;
-  focusPos = clampCoverRailIndex(rawIndex, total);
-  railWindowCenter.value = clampCoverRailIndex(focusPos, total);
+  focusPos = coverRailIndex(rawIndex, total);
+  railWindowCenter.value = focusPos;
   lastHapticIndex = railWindowCenter.value;
   dirty = true;
   void nextTick(() => {
@@ -408,6 +423,7 @@ function onPointerDown(e: PointerEvent) {
   if (e.button !== 0 && e.pointerType === 'mouse') return;
   e.preventDefault();
   e.stopPropagation();
+  emit('wake');
   cancelWheel();
   clearBrowseReturnTimer();
   targetIndex = null;
@@ -436,7 +452,7 @@ function onPointerMove(e: PointerEvent) {
   }
   const dx = e.clientX - dragStartX;
   if (Math.abs(dx) > 6) didDragMove = true;
-  const stepPx = Math.max(84, pitchPx);
+  const stepPx = Math.max(84, inputPitchPx);
   const raw = dragStartPos - dx / stepPx;
   focusPos = applyCoverRailOverscroll(raw, maxIndex.value);
 
@@ -463,18 +479,13 @@ function handleCardClick(position: number) {
   clearBrowseReturnTimer();
   const total = displayOrder.value.length;
   if (!total) return;
-  const center = clampCoverRailIndex(focusPos, total);
-  if (position !== center) {
-    echoSystem.haptic('selection');
-    springToIndex(position, 0, { commit: true });
-    return;
-  }
-  if (displayOrder.value[position] === player.currentIndex) {
+  cancelWheel();
+  if (position === railWindowCenter.value && isFocusedCurrent.value) {
     void player.togglePlay();
+    springToIndex(position, 0, { commit: false });
     return;
   }
-  commitPlayback(position);
-  springToIndex(position, 0, { commit: false });
+  springToIndex(position, 0, { commit: true });
 }
 
 function finishPointer(e: PointerEvent, cancelled: boolean) {
@@ -500,6 +511,7 @@ function finishPointer(e: PointerEvent, cancelled: boolean) {
       return;
     }
   }
+  springToIndex(railWindowCenter.value, 0, { commit: false });
   scheduleBrowseReturn();
 }
 
@@ -531,6 +543,7 @@ function finalizeWheel() {
 
 function onWheel(e: WheelEvent) {
   if (!props.active || !player.queue.length) return;
+  emit('wake');
   const rawDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
   const unitScale = e.deltaMode === 1 ? 22 : e.deltaMode === 2 ? 220 : 1;
   const delta = rawDelta * unitScale;
@@ -547,7 +560,7 @@ function onWheel(e: WheelEvent) {
     wheelLastTime = performance.now();
   }
 
-  const stepPx = Math.max(84, pitchPx) * 0.95;
+  const stepPx = Math.max(84, inputPitchPx) * 0.95;
   wheelAccum += delta;
   const nextPosition = applyCoverRailOverscroll(
     wheelStartPos + wheelAccum / stepPx,
@@ -578,26 +591,27 @@ function onKeyDown(e: KeyboardEvent) {
   if (!props.active || !player.queue.length) return;
   if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
   if (isEditableTarget(e.target)) return;
-  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-  e.preventDefault();
-  e.stopImmediatePropagation();
-  const total = displayOrder.value.length;
-  const base = targetIndex !== null ? targetIndex : clampCoverRailIndex(focusPos, total);
-  const next = clampCoverRailIndex(base + (e.key === 'ArrowRight' ? 1 : -1), total);
-  clearBrowseReturnTimer();
-  if (next === base) {
-    if (Math.abs(focusPos - next) > 0.001) {
-      springToIndex(next, 0, { commit: false });
-      scheduleBrowseReturn();
-    }
-    echoSystem.haptic('light');
+  if (e.key === 'Enter' && browsing.value && !(e.target as HTMLElement)?.closest?.('button, [role="slider"]')) {
+    e.preventDefault();
+    emit('wake');
+    onPrimaryPlay();
     return;
   }
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  if ((e.target as HTMLElement)?.closest?.('[role="slider"]')) return;
+  emit('wake');
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  cancelWheel();
+  const base = targetIndex ?? railWindowCenter.value;
+  const next = computeCoverRailSnapTarget(base + (e.key === 'ArrowRight' ? 1 : -1), 0, maxIndex.value);
+  clearBrowseReturnTimer();
+  if (next === base) echoSystem.haptic('light');
   springToIndex(next, 0, { commit: false });
   scheduleBrowseReturn();
 }
 
-// ---- Progress scrubbing (focused/current track) ----
+// ---- Progress scrubbing (playing track) ----
 
 function ratioFromPointer(clientX: number): number {
   const el = scrubberRef.value;
@@ -608,8 +622,10 @@ function ratioFromPointer(clientX: number): number {
 }
 
 function onScrubDown(e: PointerEvent) {
-  if (!isFocusedCurrent.value || durationMs.value <= 0) return;
+  if (durationMs.value <= 0) return;
   e.stopPropagation();
+  emit('wake');
+  clearBrowseReturnTimer();
   scrubbing.value = true;
   scrubRatio.value = ratioFromPointer(e.clientX);
   try {
@@ -628,31 +644,36 @@ function onScrubUp(e: PointerEvent) {
   if (!scrubbing.value) return;
   const finalRatio = ratioFromPointer(e.clientX);
   scrubbing.value = false;
+  scheduleBrowseReturn();
   if (durationMs.value > 0) {
     void player.seek(Math.round(finalRatio * durationMs.value));
   }
 }
 
+function seekBy(seconds: number) {
+  emit('wake');
+  scheduleBrowseReturn();
+  if (!durationMs.value) return;
+  const target = Math.min(durationMs.value, Math.max(0, displayedCurrentMs.value + seconds * 1000));
+  void player.seek(Math.round(target));
+}
+
 function onScrubCancel() {
   scrubbing.value = false;
+  scheduleBrowseReturn();
 }
 
 // ---- Transport actions ----
 
-function onPrimaryPlay() {
+function returnToCurrent() {
   clearBrowseReturnTimer();
-  const total = displayOrder.value.length;
-  if (!total) return;
-  if (isFocusedCurrent.value) {
-    void player.togglePlay();
-    return;
-  }
-  const position = clampCoverRailIndex(focusedIndex.value, total);
-  const queueIndex = displayOrder.value[position];
-  if (queueIndex === undefined) return;
-  echoSystem.haptic('medium');
-  void player.playQueueIndex(queueIndex, { autoPlay: true, manualCrossfade: true });
-  springToIndex(position, 0, { commit: false });
+  cancelWheel();
+  const nearest = nearestCoverRailPosition(currentDisplayPosition.value, focusPos, displayOrder.value.length);
+  springToIndex(nearest, 0, { commit: false });
+}
+
+function onPrimaryPlay() {
+  handleCardClick(railWindowCenter.value);
 }
 
 function onPreviousTrack() {
@@ -668,47 +689,17 @@ function onNextTrack() {
 // ---- Lifecycle & external state sync ----
 
 watch(
-  [() => player.currentIndex, () => displayOrder.value.join(',')],
-  ([nextIdx]) => {
+  [currentDisplayPosition, () => displayOrder.value.length],
+  ([target, total], [, previousTotal]) => {
     clearBrowseReturnTimer();
-    if (nextIdx < 0 || !displayOrder.value.length) return;
-    const target = currentDisplayPosition.value;
-    if (!props.active) {
+    scrubbing.value = false;
+    if (total !== previousTotal || !props.active) {
       snapToIndexImmediate(target);
       return;
     }
     if (isDragging) return;
-    if (targetIndex !== null && targetIndex === target) return;
-    springToIndex(target, 0, { commit: false });
-  },
-);
-
-watch(
-  () => player.queue.length,
-  (len) => {
-    if (!len) {
-      stopRaf();
-      cancelWheel();
-      focusPos = 0;
-      targetIndex = null;
-      velocity = 0;
-      railWindowCenter.value = 0;
-      dirty = true;
-      void nextTick(() => {
-        syncCardDomCache();
-        applyCardTransforms();
-      });
-      return;
-    }
-    const safeMax = maxIndex.value;
-    focusPos = Math.max(0, Math.min(safeMax, focusPos));
-    if (targetIndex !== null) targetIndex = Math.max(0, Math.min(safeMax, targetIndex));
-    railWindowCenter.value = clampCoverRailIndex(railWindowCenter.value, len);
-    lastHapticIndex = Math.min(lastHapticIndex, safeMax);
-    void nextTick(() => {
-      syncCardDomCache();
-      if (props.active) applyCardTransforms();
-    });
+    if (targetIndex !== null && coverRailIndex(targetIndex, total) === target) return;
+    returnToCurrent();
   },
 );
 
@@ -750,6 +741,7 @@ watch(
 let resizeObs: ResizeObserver | null = null;
 
 onMounted(() => {
+  motionQuery?.addEventListener('change', syncMotion);
   if (typeof window !== 'undefined') {
     window.addEventListener('keydown', onKeyDown, true);
   }
@@ -765,6 +757,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  motionQuery?.removeEventListener('change', syncMotion);
   if (typeof window !== 'undefined') {
     window.removeEventListener('keydown', onKeyDown, true);
   }
@@ -779,7 +772,13 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="cr-root" data-desktop-cover-rail-stage>
+  <div
+    class="cr-root"
+    :class="{ 'is-idle': !showControls, 'no-motion': !motion || reduceMotion }"
+    :style="{ '--cr-card-size': cardSizePx + 'px' }"
+    data-desktop-cover-rail-stage
+    @focusin="emit('wake')"
+  >
     <div class="cr-deck-wrap">
       <div
         ref="deckRef"
@@ -797,13 +796,6 @@ onUnmounted(() => {
           :data-rail-index="slot.position"
           :data-rail-queue-index="slot.queueIndex"
           class="cr-slot"
-          :style="{
-            '--cr-card-size': `${cardSizePx}px`,
-            width: `${cardSizePx}px`,
-            height: `${cardSizePx}px`,
-            marginLeft: `${-cardSizePx * 0.5}px`,
-            marginTop: `${-cardSizePx * 0.5}px`,
-          }"
         >
           <div
             class="cr-card"
@@ -817,33 +809,41 @@ onUnmounted(() => {
               decoding="async"
               referrerpolicy="no-referrer"
               draggable="false"
+              :key="slot.song.coverUrl"
               class="cr-cover"
+              @error="($event.target as HTMLImageElement).hidden = true"
             />
-            <div v-else class="cr-fallback">
+            <div class="cr-fallback">
               <Icon :icon="iconMusic" class="w-14 h-14 text-white/35" />
             </div>
             <div class="cr-shade" data-rail-shade />
-            <div
-              v-if="slot.queueIndex === player.currentIndex && activeLyricPair"
-              class="cr-cover-lyrics"
-              data-cover-rail-lyrics
-            >
-              <div class="cr-cover-lyric-current" data-cover-rail-lyric-current>
-                {{ activeLyricPair.current }}
-              </div>
+            <Transition name="cr-caption">
               <div
-                v-if="activeLyricPair.next"
-                class="cr-cover-lyric-next"
-                data-cover-rail-lyric-next
+                v-if="slot.queueIndex === player.currentIndex && activeLyricPair"
+                class="cr-cover-lyrics"
+                data-cover-rail-lyrics
               >
-                {{ activeLyricPair.next }}
+                <Transition name="cr-line" :css="!scrubbing">
+                  <div :key="activeLyricPair.index" class="cr-verse">
+                    <div class="cr-cover-lyric-current" data-cover-rail-lyric-current>
+                      {{ activeLyricPair.current }}
+                    </div>
+                    <div
+                      v-if="activeLyricPair.next"
+                      class="cr-cover-lyric-next"
+                      data-cover-rail-lyric-next
+                    >
+                      {{ activeLyricPair.next }}
+                    </div>
+                  </div>
+                </Transition>
               </div>
-            </div>
+            </Transition>
             <div class="cr-card-rim" />
           </div>
 
           <span
-            v-if="slot.queueIndex === player.currentIndex"
+            v-if="browsing && slot.queueIndex === player.currentIndex"
             class="cr-playing-pill"
             :class="{ 'is-paused': !player.isPlaying }"
             aria-hidden="true"
@@ -854,28 +854,44 @@ onUnmounted(() => {
           </span>
         </div>
       </div>
+      <div v-if="focusedSong" class="cr-meta" data-cover-rail-meta>
+        <div class="cr-title truncate" :title="focusedSong.title">{{ focusedSong.title }}</div>
+        <div class="cr-byline">
+          <span v-if="browsing" class="cr-position tabular-nums">
+            {{ focusedIndex + 1 }} / {{ player.queue.length }}
+          </span>
+          <span class="truncate">
+            {{ focusedSong.artist }}<span v-if="focusedSong.album" class="opacity-75"> · {{ focusedSong.album }}</span>
+          </span>
+        </div>
+      </div>
     </div>
 
-    <div v-if="focusedSong" class="cr-bottom" data-cover-rail-meta>
-      <div class="cr-title-row">
-        <div class="text-[21px] sm:text-[23px] font-bold tracking-tight text-white truncate leading-snug">
-          {{ focusedSong.title }}
-        </div>
-        <span class="cr-index-pill tabular-nums">
-          {{ focusedIndex + 1 }} / {{ player.queue.length }}
-        </span>
-      </div>
-      <div class="mt-1 text-[13.5px] text-white/68 truncate font-medium">
-        {{ focusedSong.artist }}
-        <span v-if="focusedSong.album" class="opacity-70"> · {{ focusedSong.album }}</span>
-      </div>
-
+    <div v-if="focusedSong" class="cr-bottom">
+      <button
+        v-if="browsing"
+        type="button"
+        class="cr-return"
+        :title="t('desktop.stage.returnToTrack')"
+        @click="returnToCurrent"
+      >
+        <Icon :icon="iconMusic" class="w-3.5 h-3.5 shrink-0" />
+        <span class="truncate">{{ t('desktop.stage.returnToTrack') }} · {{ player.currentSong?.title }}</span>
+      </button>
       <div class="cr-scrubber-row">
         <span class="cr-time tabular-nums">{{ formatTime(displayedCurrentMs) }}</span>
         <div
           ref="scrubberRef"
           class="cr-scrubber"
-          :class="{ 'is-inactive': !isFocusedCurrent }"
+          role="slider"
+          tabindex="0"
+          :aria-label="t('desktop.stage.trackProgress')"
+          :aria-valuemin="0"
+          :aria-valuemax="durationMs"
+          :aria-valuenow="displayedCurrentMs"
+          :aria-valuetext="formatTime(displayedCurrentMs)"
+          @keydown.left.stop.prevent="seekBy(-5)"
+          @keydown.right.stop.prevent="seekBy(5)"
           @pointerdown="onScrubDown"
           @pointermove="onScrubMove"
           @pointerup="onScrubUp"
@@ -884,7 +900,7 @@ onUnmounted(() => {
           <div class="cr-track">
             <div
               class="cr-fill"
-              :style="{ width: `${(progressRatio * 100).toFixed(3)}%` }"
+              :style="{ transform: 'scaleX(' + progressRatio + ')' }"
             />
           </div>
         </div>
@@ -904,8 +920,8 @@ onUnmounted(() => {
         <button
           type="button"
           class="cr-play-btn"
-          :title="t('desktop.dock.playPause')"
-          :aria-label="t('desktop.dock.playPause')"
+          :title="playLabel"
+          :aria-label="playLabel"
           @click="onPrimaryPlay"
         >
           <Icon
@@ -934,293 +950,321 @@ onUnmounted(() => {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 0 28px 16px;
-  overflow: hidden;
+  container: gallery / size;
+  padding-inline: clamp(16px, 2.25vw, 44px);
   user-select: none;
+  color: white;
 }
 
 .cr-deck-wrap {
+  --meta-height: 80px;
   position: relative;
   flex: 1;
   min-height: 0;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cr-deck {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
+  position: absolute;
+  inset: 0 0 var(--meta-height);
   touch-action: none;
   cursor: grab;
+  isolation: isolate;
 }
 
-.cr-deck.is-dragging {
-  cursor: grabbing;
+/* A coloured pool of light behind the record. The mask softens the
+   reflection without drawing a second copy of the artwork. */
+.cr-deck::before,
+.cr-deck::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  width: calc(2.3 * var(--cr-card-size));
+  height: calc(1.8 * var(--cr-card-size));
+  background-color: var(--stage-accent, #97aaff);
+  transition: background-color 1.2s ease;
+  opacity: 0.32;
+  -webkit-mask-image: radial-gradient(ellipse, black 12%, transparent 70%);
+  mask-image: radial-gradient(ellipse, black 12%, transparent 70%);
+}
+
+.cr-deck::after {
+  top: calc(50% + var(--cr-card-size) * 0.51);
+  width: calc(var(--cr-card-size) * 1.65);
+  height: calc(var(--cr-card-size) * 0.22);
+  opacity: 0.38;
 }
 
 .cr-slot {
   position: absolute;
   top: 50%;
   left: 50%;
-  transform-origin: 50% 50%;
+  width: var(--cr-card-size);
+  height: var(--cr-card-size);
+  margin: calc(-0.5 * var(--cr-card-size)) 0 0 calc(-0.5 * var(--cr-card-size));
   will-change: transform, opacity;
   cursor: pointer;
   opacity: 0;
-  -webkit-user-drag: none;
+}
+
+.cr-deck.is-dragging,
+.cr-deck.is-dragging .cr-slot {
+  cursor: grabbing;
 }
 
 .cr-card {
   position: relative;
   width: 100%;
   height: 100%;
-  border-radius: 26px;
+  border-radius: clamp(14px, calc(var(--cr-card-size) * 0.05), 20px);
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: #1a1e2a;
-  box-shadow:
-    0 22px 58px rgba(0, 0, 0, 0.5),
-    0 2px 0 rgba(255, 255, 255, 0.08) inset;
-  transform-origin: 50% 50%;
-  will-change: transform;
+  box-shadow: 0 10px 24px #02041240, 0 2px 7px #0002;
+  transition: box-shadow 300ms ease;
   backface-visibility: hidden;
   isolation: isolate;
 }
 
 .cr-slot.is-center .cr-card {
-  border-color: rgba(255, 255, 255, 0.28);
-  box-shadow:
-    0 34px 84px rgba(0, 0, 0, 0.62),
-    0 0 0 1px rgba(255, 255, 255, 0.12),
-    0 2px 0 rgba(255, 255, 255, 0.12) inset;
+  box-shadow: 0 22px 48px #03031055, 0 4px 12px #0002;
+}
+
+.cr-cover,
+.cr-fallback,
+.cr-shade,
+.cr-card-rim,
+.cr-cover-lyrics,
+.cr-verse {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 .cr-cover {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: block;
-  pointer-events: none;
-  user-select: none;
   -webkit-user-drag: none;
 }
 
 .cr-fallback {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: rgba(255, 255, 255, 0.35);
+  display: grid;
+  place-items: center;
+  z-index: -1;
 }
 
 .cr-shade {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0.44) 100%);
+  background: linear-gradient(155deg, rgba(9, 10, 19, 0.24), rgba(5, 6, 14, 0.58));
   opacity: 0;
 }
 
 .cr-card-rim {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
   border-radius: inherit;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 #ffffff29, inset 0 0 0 1px #ffffff14;
+  z-index: 2;
 }
 
+/* Keep the outer artwork clear. The contrast layer stays still as lines move. */
 .cr-cover-lyrics {
-  position: absolute;
-  inset: 0;
   z-index: 1;
-  padding: 24px 22px;
+  opacity: var(--cr-caption-opacity, 1);
+  background: radial-gradient(ellipse 76% 50% at 50% 50%, #05050c70, #08081048 52%, transparent 100%);
+}
+
+.cr-verse {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: calc(var(--cr-card-size) * 0.034);
+  padding: 0 6%;
   text-align: center;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      circle at 50% 48%,
-      rgba(0, 0, 0, 0.52) 0%,
-      rgba(0, 0, 0, 0.38) 46%,
-      rgba(0, 0, 0, 0.1) 78%,
-      rgba(0, 0, 0, 0) 100%
-    ),
-    linear-gradient(180deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.28) 100%);
+  text-wrap: balance;
+  text-shadow: 0 1px 3px #0009, 0 2px 14px #0008;
+}
+
+.cr-cover-lyric-current,
+.cr-cover-lyric-next {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .cr-cover-lyric-current {
-  width: 100%;
-  color: #ffffff;
-  font-size: max(18px, calc(var(--cr-card-size, 300px) * 0.085));
-  line-height: 1.25;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  text-shadow:
-    0 2px 18px rgba(0, 0, 0, 0.72),
-    0 1px 4px rgba(0, 0, 0, 0.6);
-  display: -webkit-box;
+  font-size: clamp(16px, calc(var(--cr-card-size) * 0.075), 36px);
+  font-weight: 650;
+  letter-spacing: -0.012em;
+  line-height: 1.28;
   -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  word-break: break-word;
 }
 
 .cr-cover-lyric-next {
-  width: 100%;
-  color: rgba(255, 255, 255, 0.72);
-  font-size: max(13px, calc(var(--cr-card-size, 300px) * 0.054));
-  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: clamp(12px, calc(var(--cr-card-size) * 0.048), 22px);
   font-weight: 500;
-  text-shadow:
-    0 1px 12px rgba(0, 0, 0, 0.68),
-    0 1px 3px rgba(0, 0, 0, 0.5);
-  display: -webkit-box;
+  line-height: 1.4;
   -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  word-break: break-word;
 }
+
+.cr-caption-enter-active,
+.cr-caption-leave-active {
+  transition: opacity 200ms ease;
+}
+
+.cr-line-enter-active {
+  transition: opacity 220ms ease 60ms, transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cr-line-leave-active {
+  transition: opacity 130ms ease, transform 160ms ease;
+}
+
+.cr-caption-enter-from,
+.cr-caption-leave-to,
+.cr-line-enter-from,
+.cr-line-leave-to {
+  opacity: 0;
+}
+
+.cr-line-enter-from { transform: translateY(12px); }
+.cr-line-leave-to { transform: translateY(-8px); }
 
 .cr-playing-pill {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  height: 20px;
-  padding: 0 7px;
+  top: 7%;
+  right: 7%;
+  height: 24px;
+  padding-inline: 8px;
   border-radius: 999px;
   background: rgba(8, 10, 18, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.24);
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 2px;
   pointer-events: none;
-  z-index: 2;
+}
+
+.cr-slot.is-left .cr-playing-pill {
+  right: auto;
+  left: 7%;
 }
 
 .cr-eq-bar {
   width: 2.5px;
   border-radius: 2px;
-  background: #ffffff;
+  background: white;
   transform-origin: 50% 100%;
   animation: cr-eq-bounce 0.86s ease-in-out infinite;
 }
 
-.cr-eq-1 {
-  height: 8px;
-  animation-delay: -0.18s;
-}
-
-.cr-eq-2 {
-  height: 12px;
-  animation-delay: -0.42s;
-}
-
-.cr-eq-3 {
-  height: 6px;
-  animation-delay: -0.66s;
-}
-
-.cr-playing-pill.is-paused .cr-eq-bar {
-  animation-play-state: paused;
-  opacity: 0.55;
-}
+.cr-eq-1 { height: 8px; animation-delay: -0.18s; }
+.cr-eq-2 { height: 12px; animation-delay: -0.42s; }
+.cr-eq-3 { height: 6px; animation-delay: -0.66s; }
+.cr-playing-pill.is-paused .cr-eq-bar { animation-play-state: paused; }
 
 @keyframes cr-eq-bounce {
-  0%,
-  100% {
-    transform: scaleY(0.42);
-  }
-  50% {
-    transform: scaleY(1);
-  }
+  50% { transform: scaleY(0.35); }
 }
 
-.cr-bottom {
-  width: 100%;
-  max-width: 760px;
-  margin: 0 auto;
-  flex-shrink: 0;
+.cr-meta {
+  position: absolute;
+  top: calc((100% - var(--meta-height) + var(--cr-card-size)) / 2 + clamp(20px, 4cqh, 44px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(780px, 92%);
   text-align: center;
-  padding-top: 10px;
+  text-shadow: 0 2px 18px #0004;
 }
 
-.cr-title-row {
+.cr-title {
+  font-size: clamp(20px, 2cqw, 30px);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.cr-byline {
+  margin-top: 5px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-width: 0;
+  font-size: clamp(13px, 1.15cqw, 17px);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.74);
 }
 
-.cr-index-pill {
+.cr-position {
   flex-shrink: 0;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.5;
+  padding-right: 10px;
+  border-right: 1px solid #ffffff38;
+  font-size: 0.85em;
 }
+
+.cr-bottom {
+  position: relative;
+  width: min(620px, 86%);
+  margin: 0 auto clamp(16px, 4cqh, 40px);
+  flex-shrink: 0;
+  transition: opacity 340ms ease;
+}
+
+.cr-return {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  max-width: 95%;
+  padding: 4px 8px;
+  color: #ffffffbd;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cr-return:hover { color: white; }
 
 .cr-scrubber-row {
-  margin-top: 14px;
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
 .cr-time {
-  width: 36px;
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.62);
+  color: #ffffffb5;
   flex-shrink: 0;
 }
 
 .cr-scrubber {
   flex: 1;
-  height: 18px;
+  height: 22px;
   display: flex;
   align-items: center;
   cursor: pointer;
   touch-action: none;
 }
 
-.cr-scrubber.is-inactive {
-  opacity: 0.38;
-  pointer-events: none;
-}
-
 .cr-track {
   width: 100%;
   height: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
+  background: #ffffff36;
   overflow: hidden;
   transition: height 160ms ease;
 }
 
-.cr-scrubber:hover .cr-track {
-  height: 6px;
-}
+.cr-scrubber:is(:hover, :focus-visible) .cr-track { height: 6px; }
 
 .cr-fill {
   height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--stage-accent, #6b96ff), #ffffff);
+  background: #ffffffe0;
+  transform-origin: left;
 }
 
 .cr-controls {
@@ -1228,16 +1272,17 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 26px;
+  gap: 28px;
 }
 
-.cr-transport-btn {
-  width: 40px;
-  height: 40px;
+.cr-transport-btn,
+.cr-play-btn {
+  width: 44px;
+  height: 44px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 50%;
   background: transparent;
-  color: #ffffff;
+  color: white;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1245,34 +1290,40 @@ onUnmounted(() => {
   transition: background-color 160ms ease, transform 160ms ease;
 }
 
-.cr-transport-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.cr-transport-btn:active {
-  transform: scale(0.94);
-}
+.cr-transport-btn:hover { background: #ffffff20; }
 
 .cr-play-btn {
-  width: 52px;
-  height: 52px;
-  border: 0;
-  border-radius: 999px;
-  background: #ffffff;
+  width: 50px;
+  height: 50px;
+  background: white;
   color: #10131e;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.46);
-  transition: transform 160ms ease;
+  box-shadow: 0 6px 20px #0003;
 }
 
-.cr-play-btn:hover {
-  transform: scale(1.05);
+.cr-play-btn:hover { transform: scale(1.05); }
+.cr-controls button:active { transform: scale(0.94); }
+
+.cr-root.is-idle:not(:has(:focus-visible)) .cr-bottom {
+  opacity: 0;
+  pointer-events: none;
 }
 
-.cr-play-btn:active {
-  transform: scale(0.95);
+.cr-root.is-idle:not(:has(:focus-visible)) .cr-deck-wrap {
+  transform: translateY(min(4cqh, 38px));
+}
+
+@container gallery (max-height: 535px) {
+  .cr-deck-wrap { --meta-height: 68px; }
+  .cr-meta { top: calc((100% - var(--meta-height) + var(--cr-card-size)) / 2 + 14px); }
+  .cr-bottom { margin-bottom: 12px; }
+  .cr-controls { margin-top: 5px; }
+  .cr-play-btn { width: 44px; height: 44px; }
+}
+
+.cr-root.no-motion *,
+.cr-root.no-motion .cr-deck::before,
+.cr-root.no-motion .cr-deck::after {
+  animation: none;
+  transition: none;
 }
 </style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue';
 import iconPlayerPlayFilled from '@iconify/icons-tabler/player-play-filled';
+import { useI18n } from '@/i18n';
 import PlaylistCover from '@/components/PlaylistCover.vue';
 import DesktopSmartImage from './DesktopSmartImage.vue';
 
@@ -28,6 +29,7 @@ withDefaults(
   },
 );
 
+const { t } = useI18n();
 const emit = defineEmits<{
   open: [];
   play: [];
@@ -41,11 +43,12 @@ const emit = defineEmits<{
     tabindex="0"
     data-desktop-cover-card
     @click="emit('open')"
-    @keydown.enter.prevent="emit('open')"
+    @keydown.enter.self.prevent="emit('open')"
+    @keydown.space.self.prevent="emit('open')"
   >
     <div
-      class="relative aspect-square w-full overflow-hidden bg-[var(--bg-subtle)] shadow-[0_6px_18px_rgba(15,23,42,0.085)] dark:shadow-[0_8px_22px_rgba(0,0,0,0.40)] group-hover:shadow-[0_12px_28px_rgba(15,23,42,0.16)] dark:group-hover:shadow-[0_14px_30px_rgba(0,0,0,0.56)] transition-shadow duration-150"
-      :class="circle ? 'rounded-full' : 'rounded-[11px]'"
+      class="relative aspect-square w-full overflow-hidden bg-[var(--bg-subtle)] shadow-[0_2px_5px_rgba(0,0,0,0.07)] group-hover:shadow-[0_4px_12px_rgba(0,0,0,0.12)] transition-shadow duration-150"
+      :class="circle ? 'rounded-full' : 'rounded-[10px]'"
     >
       <PlaylistCover
         v-if="playlistKey && !circle"
@@ -74,7 +77,7 @@ const emit = defineEmits<{
       <!-- Hairline inner optical rim -->
       <div
         v-if="!circle"
-        class="pointer-events-none absolute inset-0 rounded-[11px] ring-1 ring-inset ring-black/[0.06] dark:ring-white/[0.09]"
+        class="pointer-events-none absolute inset-0 rounded-[10px] ring-1 ring-inset ring-black/[0.06] dark:ring-white/[0.09]"
       />
 
       <!-- Apple Music subtle hover scrim + frosted glass circular play button -->
@@ -85,8 +88,8 @@ const emit = defineEmits<{
       <button
         v-if="showPlay && !circle"
         type="button"
-        class="absolute right-2.5 bottom-2.5 w-9 h-9 rounded-full border border-white/25 bg-black/38 text-white hover:bg-[var(--accent)] hover:text-[var(--accent-fg)] hover:border-transparent backdrop-blur-md active:scale-95 shadow-[0_6px_16px_rgba(0,0,0,0.32)] flex items-center justify-center opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-120 cursor-pointer"
-        aria-label="立即播放"
+        class="absolute right-2.5 bottom-2.5 w-9 h-9 rounded-full border border-white/25 bg-black/38 text-white hover:bg-[var(--accent)] hover:text-[var(--accent-fg)] hover:border-transparent backdrop-blur-md active:scale-95 shadow-[0_6px_16px_rgba(0,0,0,0.32)] flex items-center justify-center opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 focus-visible:opacity-100 focus-visible:translate-y-0 transition-all duration-120 cursor-pointer"
+        :aria-label="t('common.play') + ' · ' + title"
         @click.stop="emit('play')"
       >
         <Icon :icon="iconPlayerPlayFilled" class="w-4 h-4 translate-x-[0.5px]" />
@@ -98,13 +101,13 @@ const emit = defineEmits<{
       :class="circle ? 'text-center px-1' : 'px-0.5'"
     >
       <div
-        class="text-[13px] font-semibold text-[var(--text-primary)] truncate leading-snug group-hover:am-accent-text transition-colors duration-120"
+        class="text-[14px] font-medium text-[var(--text-primary)] truncate leading-snug group-hover:am-accent-text transition-colors duration-120"
       >
         {{ title }}
       </div>
       <div
         v-if="subtitle"
-        class="text-[11.5px] text-[var(--text-secondary)] truncate mt-0.5 leading-snug"
+        class="text-[13px] text-[var(--text-secondary)] truncate mt-0.5 leading-snug"
       >
         {{ subtitle }}
       </div>

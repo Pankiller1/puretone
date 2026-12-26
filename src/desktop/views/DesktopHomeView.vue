@@ -4,9 +4,8 @@ import { useRouter } from 'vue-router';
 import { Icon } from '@iconify/vue';
 import iconPlayerPauseFilled from '@iconify/icons-tabler/player-pause-filled';
 import iconPlayerPlayFilled from '@iconify/icons-tabler/player-play-filled';
-import iconRadio from '@iconify/icons-tabler/radio';
+import iconChevronRight from '@iconify/icons-tabler/chevron-right';
 import iconRefresh from '@iconify/icons-tabler/refresh';
-import iconSparkles from '@iconify/icons-tabler/sparkles';
 import iconUser from '@iconify/icons-tabler/user';
 import type { PlaylistSummary, Song } from '@/types/music';
 import { kugouApi } from '@/services/kugou/kugouEngine';
@@ -31,6 +30,7 @@ import { useI18n } from '@/i18n';
 import { useDesktopStore } from '../desktopState';
 import DesktopCoverCard from '../components/DesktopCoverCard.vue';
 import DesktopHorizontalShelf from '../components/DesktopHorizontalShelf.vue';
+import DesktopStationArt from '../components/DesktopStationArt.vue';
 import DesktopSmartImage from '../components/DesktopSmartImage.vue';
 
 defineOptions({ name: 'DesktopHomeView' });
@@ -67,7 +67,7 @@ const greetingText = computed(() => {
         ? t('home.greetingAfternoon')
         : t('home.greetingEvening');
   const nick = accounts.activeAccount?.nickname?.trim();
-  return nick ? `${base}，${nick}` : base;
+  return nick ? `${base}${effectiveLocale.value === 'en' ? ', ' : '，'}${nick}` : base;
 });
 
 const dailyHeroCover = computed(() => dailySongs.value[0]?.coverUrl || '');
@@ -86,27 +86,32 @@ const fmHeroCover = computed(() => {
     return player.lastFmSong.coverUrl;
   }
   // 4. Deterministic pool/mode-seeded fallback so changing FM style updates cover immediately
-  const pool = [
-    ...player.recentPlays.filter((s) => Boolean(s.coverUrl)),
-    ...dailySongs.value.slice(1).filter((s) => Boolean(s.coverUrl)),
-  ];
-  if (!pool.length) return '';
+  const candidates = dailySongs.value.slice(1)
+    .filter((song) => song.coverUrl && song.coverUrl !== dailyHeroCover.value);
+  if (!candidates.length) return '';
   const seed = `${player.fmMode}:${player.fmPoolId}:${player.fmStation?.fmid || ''}`;
   let hash = 0;
   for (let i = 0; i < seed.length; i += 1) {
     hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
   }
-  return pool[hash % pool.length]?.coverUrl || '';
+  return candidates[hash % candidates.length]?.coverUrl || '';
 });
 const fmHeroCaption = computed(() => {
-  if (player.playMode === 'fm' && player.currentSong) {
-    return `${player.currentSong.title} · ${player.currentSong.artist}`;
-  }
-  if (player.lastFmSong?.title) {
-    return `上次漫游：${player.lastFmSong.title} · ${player.lastFmSong.artist}`;
-  }
-  return '无尽私人漫游 · 秒切队列';
+  const song = player.playMode === 'fm' ? player.currentSong : player.lastFmSong;
+  if (song?.title) return [song.title, song.artist].filter(Boolean).join(' · ');
+  if (player.fmMode === 'radio') return player.fmStation?.name || t('home.fmSubtitle');
+  const mode = player.fmMode === 'small' ? t('desktop.fm.modeSmall')
+    : player.fmMode === 'peak' ? t('desktop.fm.modePeak') : t('desktop.fm.modeNormal');
+  const pool = player.fmPoolId === 1 ? t('desktop.fm.poolStyle')
+    : player.fmPoolId === 2 ? t('desktop.fm.poolExplore') : t('desktop.fm.poolTaste');
+  return `${mode} · ${pool}`;
 });
+
+function playDaily() {
+  if (dailySongs.value.length) void player.playQueue(dailySongs.value, 0);
+  else void router.push('/daily');
+}
+
 function handleFmHeroPlayClick() {
   if (player.playMode === 'fm' && player.currentSong) {
     void player.togglePlay();
@@ -114,10 +119,35 @@ function handleFmHeroPlayClick() {
   }
   void player.playPersonalFm();
 }
-const dailyPosterFailed = ref(false);
-const fmPosterFailed = ref(false);
-watch(dailyHeroCover, () => { dailyPosterFailed.value = false; });
-watch(fmHeroCover, () => { fmPosterFailed.value = false; });
+
+const stations = computed(() => [
+  {
+    id: 'daily' as const,
+    poster: 'dt-apple-poster-daily',
+    title: t('home.dailyCurated'),
+    caption: dailySongs.value.length
+      ? [
+          t('desktop.home.dailyReady', { count: dailySongs.value.length }),
+          dailySongs.value[0]?.title,
+          dailySongs.value[0]?.artist,
+        ].filter(Boolean).join(' · ')
+      : t('home.dailySubtitle'),
+    cover: dailyHeroCover.value,
+    playing: false,
+    action: dailySongs.value.length ? t('desktop.hero.playAll') : '',
+    play: playDaily,
+  },
+  {
+    id: 'fm' as const,
+    poster: 'dt-apple-poster-fm',
+    title: t('home.fmTitle'),
+    caption: fmHeroCaption.value,
+    cover: fmHeroCover.value,
+    playing: isFmLivePlaying.value,
+    action: isFmLivePlaying.value ? t('desktop.fm.pauseRoam') : t('desktop.fm.startRoam'),
+    play: handleFmHeroPlayClick,
+  },
+]);
 
 function formatDuration(sec?: number): string {
   const s = Math.max(0, Math.floor(Number(sec || 0)));
@@ -252,183 +282,81 @@ watch(
 </script>
 
 <template>
-  <div class="h-full overflow-y-auto overflow-x-hidden dt-scroll px-7 pt-6 pb-28 select-none relative" data-desktop-home-view>
-    <div class="dt-ambient-top-glow" aria-hidden="true" />
-    <div class="dt-stage-container relative z-10 min-w-0">
-      <!-- Apple Music Editorial Greeting Header -->
-      <header class="flex items-end justify-between gap-4 pb-4 border-b border-[var(--hairline)]">
-        <div class="min-w-0">
-          <div class="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--text-tertiary)] mb-1">
-            {{ todayLabel }} · MELUNE
-          </div>
-          <h1 class="dt-apple-title truncate">
-            {{ greetingText }}
-          </h1>
-        </div>
-
-        <div class="flex items-center gap-2 shrink-0 pb-0.5">
-          <button
-            v-if="!accounts.isLoggedIn"
-            type="button"
-            class="h-8 px-3.5 rounded-full border-0 bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-108 active:scale-[0.985] text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer transition-all duration-120 shadow-xs"
-            @click="ui.loginModalOpen = true"
-          >
-            <Icon :icon="iconUser" class="w-3.5 h-3.5" />
-            <span>{{ t('desktop.home.loginSyncBtn') }}</span>
-          </button>
-
-          <button
-            type="button"
-            class="w-8 h-8 rounded-full border border-[var(--hairline)] bg-[var(--bg-card)] hover:bg-[var(--dt-hover-row)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer transition-colors duration-120"
-            :title="t('desktop.home.refresh')"
-            :disabled="refreshing"
-            @click="loadHomeData(true)"
-          >
-            <Icon :icon="iconRefresh" class="w-3.5 h-3.5" :class="{ 'animate-spin': refreshing }" />
-          </button>
-        </div>
+  <div class="h-full dt-scroll px-8 pt-4 pb-28 select-none dt-stage-pad" data-desktop-home-view>
+    <div class="dt-stage-container">
+      <header class="flex items-center gap-3 pb-4 border-b border-[var(--hairline)]">
+        <h1 class="dt-apple-title flex-1 truncate">{{ greetingText }}</h1>
+        <span class="text-[13px] text-[var(--text-secondary)]">{{ todayLabel }}</span>
+        <button
+          v-if="accounts.isLoggedIn"
+          type="button"
+          class="w-7 h-7 rounded-full border-0 bg-[var(--bg-subtle)] hover:bg-[var(--dt-selected-row)] am-accent-text flex items-center justify-center cursor-pointer"
+          :title="t('desktop.home.refresh')"
+          :aria-label="t('desktop.home.refresh')"
+          :disabled="refreshing"
+          @click="loadHomeData(true)"
+        >
+          <Icon :icon="iconRefresh" class="w-4 h-4" :class="{ 'animate-spin': refreshing }" />
+        </button>
       </header>
 
-      <!-- 1. Apple Music Top Picks for You — Full-Bleed Magazine Editorial Posters -->
-      <section class="mt-6" data-desktop-home-editorial-picks>
-        <div class="flex items-center justify-between mb-3.5">
-          <h2 class="dt-apple-section-title">为你精选</h2>
-          <span class="text-[11.5px] font-medium text-[var(--text-tertiary)]">每日更新 · 专属声场</span>
-        </div>
-
-        <div class="dt-editorial-duo-grid grid gap-5">
-          <!-- Editorial Magazine Poster 1: Daily Mix -->
-          <article class="group flex flex-col min-w-0 cursor-pointer" @click="router.push('/daily')">
-            <div class="mb-2 min-w-0">
-              <div class="text-[10.5px] font-bold uppercase tracking-[0.09em] am-accent-text">
-                {{ todayLabel }} · DAILY MIX
-              </div>
-              <div class="text-[15.5px] font-bold text-[var(--text-primary)] truncate leading-snug mt-0.5">
-                {{ t('home.dailyCurated') }}
-              </div>
-              <div class="text-[12px] text-[var(--text-secondary)] truncate">
-                {{ dailySongs.length ? t('desktop.home.dailyReady', { count: dailySongs.length }) : t('desktop.home.dailyFallback') }}
-              </div>
-            </div>
-
-            <div
-              class="dt-apple-poster dt-apple-poster-daily relative h-[220px] rounded-[18px] overflow-hidden shadow-[0_12px_32px_rgba(15,23,42,0.13)] dark:shadow-[0_16px_38px_rgba(0,0,0,0.52)] ring-1 ring-inset ring-black/6 dark:ring-white/12 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[0_18px_42px_rgba(15,23,42,0.22)]"
-            >
-              <!-- Full-bleed cover art if available -->
-              <img
-                v-if="dailyHeroCover && !dailyPosterFailed"
-                :src="dailyHeroCover"
-                alt=""
-                referrerpolicy="no-referrer"
-                class="absolute inset-0 w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
-                @error="dailyPosterFailed = true"
-              />
-              <!-- Artistic Apple Music Station Typography Overlay when no cover yet -->
-              <div v-else class="absolute inset-x-0 top-0 bottom-[66px] px-5 pt-4 pb-2 flex flex-col justify-between pointer-events-none">
-                <div class="flex items-center gap-1.5 text-white/85 text-[10.5px] font-bold tracking-[0.14em] uppercase">
-                  <Icon :icon="iconSparkles" class="w-3.5 h-3.5" />
-                  <span>MELUNE CURATED</span>
-                </div>
-                <div class="text-white/95 text-[28px] font-black tracking-tight leading-[1.04] drop-shadow-sm">
-                  Daily<br />Mix
-                </div>
-              </div>
-
-              <!-- Atmospheric bottom frosted glass caption bar -->
-              <div
-                class="absolute inset-x-0 bottom-0 px-4 py-3.5 bg-gradient-to-t from-black/78 via-black/48 to-transparent flex items-end justify-between gap-3"
-              >
-                <div class="min-w-0">
-                  <div class="text-[12.5px] font-semibold text-white truncate">
-                    {{ dailySongs[0] ? `${dailySongs[0].title} · ${dailySongs[0].artist}` : '根据你的红心与听歌习惯每日定制' }}
-                  </div>
-                  <div class="text-[11px] text-white/75 truncate mt-0.5">
-                    {{ dailySongs.length ? `精选 ${dailySongs.length} 首今日灵感单曲` : '登录后解锁 30 首专属每日推荐' }}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  class="w-10 h-10 rounded-full border border-white/25 bg-white/20 hover:bg-white text-white hover:text-[#111318] backdrop-blur-md flex items-center justify-center cursor-pointer transition-all duration-120 shrink-0 shadow-md"
-                  :title="t('desktop.hero.playAll')"
-                  @click.stop="dailySongs.length ? player.playQueue(dailySongs, 0) : router.push('/daily')"
-                >
-                  <Icon :icon="iconPlayerPlayFilled" class="w-4.5 h-4.5 translate-x-[0.5px]" />
-                </button>
-              </div>
-            </div>
-          </article>
-
-          <!-- Editorial Magazine Poster 2: Personal FM Radio -->
-          <article class="group flex flex-col min-w-0 cursor-pointer" @click="router.push('/fm')">
-            <div class="mb-2 min-w-0">
-              <div class="text-[10.5px] font-bold uppercase tracking-[0.09em] text-[var(--tone-success-fg)]">
-                PERSONAL STATION · LIVE
-              </div>
-              <div class="text-[15.5px] font-bold text-[var(--text-primary)] truncate leading-snug mt-0.5">
-                {{ t('home.fmTitle') }}
-              </div>
-              <div class="text-[12px] text-[var(--text-secondary)] truncate">
-                {{ player.fmSummaryLabel }}
-              </div>
-            </div>
-
-            <div
-              class="dt-apple-poster dt-apple-poster-fm relative h-[220px] rounded-[18px] overflow-hidden shadow-[0_12px_32px_rgba(15,23,42,0.13)] dark:shadow-[0_16px_38px_rgba(0,0,0,0.52)] ring-1 ring-inset ring-black/6 dark:ring-white/12 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[0_18px_42px_rgba(15,23,42,0.22)]"
-            >
-              <Transition name="fm-cover-fade">
-                <img
-                  v-if="fmHeroCover && !fmPosterFailed"
-                  :key="fmHeroCover"
-                  :src="fmHeroCover"
-                  alt=""
-                  referrerpolicy="no-referrer"
-                  class="absolute inset-0 w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
-                  @error="fmPosterFailed = true"
-                />
-              </Transition>
-              <div v-if="!fmHeroCover || fmPosterFailed" class="absolute inset-x-0 top-0 bottom-[66px] px-5 pt-4 pb-2 flex flex-col justify-between pointer-events-none">
-                <div class="flex items-center gap-1.5 text-white/85 text-[10.5px] font-bold tracking-[0.14em] uppercase">
-                  <Icon :icon="iconRadio" class="w-3.5 h-3.5" />
-                  <span>INFINITE RADIO</span>
-                </div>
-                <div class="text-white/95 text-[28px] font-black tracking-tight leading-[1.04] drop-shadow-sm">
-                  Personal<br />Station
-                </div>
-              </div>
-
-              <div
-                class="absolute inset-x-0 bottom-0 px-4 py-3.5 bg-gradient-to-t from-black/78 via-black/48 to-transparent flex items-end justify-between gap-3"
-              >
-                <div class="min-w-0 flex items-center gap-2">
-                  <button
-                    type="button"
-                    class="h-8 px-3.5 rounded-full border border-white/25 bg-white/18 hover:bg-white/28 text-white backdrop-blur-md text-[11.5px] font-semibold cursor-pointer transition-colors duration-120 shrink-0"
-                    @click.stop="router.push('/fm')"
-                  >
-                    切换电台风格
-                  </button>
-                  <span class="text-[11px] text-white/80 truncate">{{ fmHeroCaption }}</span>
-                </div>
-                <button
-                  type="button"
-                  class="w-10 h-10 rounded-full border border-white/25 bg-white/20 hover:bg-white text-white hover:text-[#111318] backdrop-blur-md flex items-center justify-center cursor-pointer transition-all duration-120 shrink-0 shadow-md"
-                  :title="isFmLivePlaying ? '暂停私人电台' : '开始漫游电台'"
-                  @click.stop="handleFmHeroPlayClick"
-                >
-                  <Icon
-                    :icon="isFmLivePlaying ? iconPlayerPauseFilled : iconPlayerPlayFilled"
-                    class="w-4.5 h-4.5"
-                    :class="isFmLivePlaying ? '' : 'translate-x-[0.5px]'"
-                  />
-                </button>
-              </div>
-            </div>
-          </article>
-        </div>
+      <section class="dt-editorial-duo-grid mt-5" data-desktop-home-editorial-picks>
+        <article v-for="station in stations" :key="station.id" class="dt-station">
+          <div class="dt-apple-poster" :class="station.poster">
+            <DesktopStationArt :station="station.id" class="absolute inset-0 w-full h-full" />
+            <span class="dt-station-wordmark" aria-hidden="true">
+              <template v-if="station.id === 'daily'">Daily<br />Mix</template>
+              <template v-else>FM<br />Radio</template>
+            </span>
+            <Transition name="fm-cover-fade">
+              <span v-if="station.cover" :key="station.cover" class="dt-station-album">
+                <DesktopSmartImage :src="station.cover" eager />
+              </span>
+            </Transition>
+          </div>
+          <button
+            type="button"
+            class="dt-station-link block w-full min-w-0 p-0 text-left cursor-pointer"
+            @click="router.push('/' + station.id)"
+          >
+            <span class="mt-2.5 flex items-center gap-1 text-[16px] font-semibold leading-tight">
+              {{ station.title }}
+              <Icon :icon="iconChevronRight" class="w-4 h-4 text-[var(--text-tertiary)]" />
+            </span>
+            <span class="block text-[13px] text-[var(--text-secondary)] truncate mt-0.5">
+              {{ station.caption }}
+            </span>
+          </button>
+          <button
+            type="button"
+            class="dt-station-play"
+            :title="station.action || station.title"
+            :aria-label="station.action ? station.title + ' · ' + station.action : station.title"
+            @click="station.play"
+          >
+            <Icon
+              :icon="station.playing ? iconPlayerPauseFilled : iconPlayerPlayFilled"
+              class="w-1/2 h-1/2"
+              :class="{ 'translate-x-[1px]': !station.playing }"
+            />
+          </button>
+        </article>
       </section>
 
-      <!-- 3. Your Playlists Gallery (Zero-Broken-Cover Horizontal Shelf) -->
-      <div v-if="playlists.length" class="mt-9" data-desktop-home-playlists>
+      <div v-if="!accounts.isLoggedIn" class="dt-home-section flex items-center gap-3">
+        <Icon :icon="iconUser" class="w-5 h-5 shrink-0 am-accent-text" />
+        <span class="flex-1 text-[14px] text-[var(--text-secondary)]">{{ t('home.loginCardDesc') }}</span>
+        <button
+          type="button"
+          class="dt-spring-press h-8 shrink-0 px-4 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] hover:opacity-90 text-[13px] font-semibold cursor-pointer"
+          @click="ui.loginModalOpen = true"
+        >
+          {{ t('home.loginNow') }}
+        </button>
+      </div>
+
+      <!-- Playlists -->
+      <div v-if="playlists.length" class="dt-home-section" data-desktop-home-playlists>
         <DesktopHorizontalShelf
           :title="t('home.yourPlaylists')"
           :action-label="`${t('desktop.home.viewAll')} (${playlists.length})`"
@@ -436,7 +364,7 @@ watch(
           @title-click="router.push('/library')"
           @action-click="router.push('/library')"
         >
-          <div v-for="pl in playlists.slice(0, 14)" :key="pl.id" class="w-[172px] shrink-0">
+          <div v-for="pl in playlists.slice(0, 14)" :key="pl.id" class="dt-home-cover shrink-0">
             <DesktopCoverCard
               :title="pl.name"
               :subtitle="t('common.totalSongs', { count: pl.trackCount })"
@@ -449,29 +377,8 @@ watch(
         </DesktopHorizontalShelf>
       </div>
 
-      <!-- 6. Recently Played Gallery -->
-      <div v-if="player.recentPlays.length" class="mt-9" data-desktop-home-recent>
-        <DesktopHorizontalShelf
-          :title="t('home.recentPlays')"
-          :action-label="t('desktop.home.viewAll')"
-          :clickable-title="true"
-          @title-click="router.push('/recent')"
-          @action-click="router.push('/recent')"
-        >
-          <div v-for="(song, idx) in player.recentPlays.slice(0, 12)" :key="`${song.id}-${idx}`" class="w-[172px] shrink-0">
-            <DesktopCoverCard
-              :title="song.title"
-              :subtitle="song.artist"
-              :cover-url="song.coverUrl"
-              @open="player.playSong(song)"
-              @play="player.playSong(song)"
-            />
-          </div>
-        </DesktopHorizontalShelf>
-      </div>
-
-      <!-- 8. Followed Artists New Releases -->
-      <section v-if="accounts.isLoggedIn && followNewSongs.length" class="mt-9" data-desktop-home-follow-new>
+      <!-- Followed artists -->
+      <section v-if="accounts.isLoggedIn && followNewSongs.length" class="dt-home-section" data-desktop-home-follow-new>
         <div class="flex items-center justify-between mb-3.5">
           <h2 class="dt-apple-section-title">
             {{ t('desktop.home.followNewTitle') }}
@@ -485,11 +392,12 @@ watch(
             <span>{{ t('desktop.hero.playAll') }}</span>
           </button>
         </div>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-x-4 gap-y-1">
-          <div
+        <div class="dt-editorial-duo-grid">
+          <button
             v-for="(song, idx) in followNewSongs.slice(0, 8)"
+            type="button"
             :key="`fnew-${song.hash || song.id}-${idx}`"
-            class="group h-[58px] px-2.5 rounded-[11px] hover:bg-[var(--dt-hover-row)] flex items-center gap-3 cursor-pointer transition-colors duration-120"
+            class="group min-w-0 text-left h-[58px] px-2.5 rounded-[11px] hover:bg-[var(--dt-hover-row)] flex items-center gap-3 cursor-pointer transition-colors duration-120"
             @click="player.playQueue(followNewSongs, idx)"
             @contextmenu.prevent="onNewSongContextMenu(song, $event)"
           >
@@ -503,7 +411,7 @@ watch(
             <span class="text-[11.5px] tabular-nums text-[var(--text-tertiary)] shrink-0 pr-1">
               {{ formatDuration(song.duration) }}
             </span>
-          </div>
+          </button>
         </div>
       </section>
     </div>
@@ -512,27 +420,125 @@ watch(
 
 <style scoped>
 .dt-editorial-duo-grid {
-  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 20px;
+  row-gap: 4px;
 }
 
-@container dtstage (min-width: 600px) {
+.dt-station {
+  position: relative;
+  display: grid;
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.dt-apple-poster {
+  grid-area: 1 / 1;
+  position: relative;
+  aspect-ratio: 600 / 320;
+  overflow: hidden;
+  border-radius: var(--dt-radius-card);
+  isolation: isolate;
+}
+
+.dt-apple-poster-daily { background: #d92049; }
+.dt-apple-poster-fm { background: #392abe; }
+
+/* Extend the title's hit area over the artwork, below the independent play button. */
+.dt-station-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--dt-radius-card);
+}
+
+.dt-station-link:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.dt-station-wordmark {
+  position: absolute;
+  top: 12%;
+  left: 6%;
+  color: #fff;
+  font: 800 12.5cqi/0.94 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  letter-spacing: -0.038em;
+}
+
+.dt-station-album {
+  position: absolute;
+  top: 13%;
+  right: 8.5%;
+  width: 39.5%;
+  aspect-ratio: 1;
+  border-radius: 6%;
+  overflow: hidden;
+  box-shadow: 0 6px 18px #18002a40, 0 1px 4px #18002a26;
+}
+
+.dt-station-album:has([data-smart-image-fallback]) {
+  display: none;
+}
+
+.dt-station-play {
+  grid-area: 1 / 1;
+  place-self: end start;
+  margin: 0 0 6% 6%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: clamp(32px, 8.5cqi, 46px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: white;
+  background: #ffffff38;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+  transition: background-color 150ms, color 150ms;
+}
+
+.dt-station-play:hover,
+.dt-station-play:focus-visible {
+  background: white;
+  color: #17171a;
+}
+
+.dt-station-link:hover {
+  color: var(--accent);
+}
+
+.dt-home-section {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--dt-hairline);
+}
+
+.dt-home-cover {
+  width: calc((100% - (var(--columns) - 1) * 16px) / var(--columns));
+  scroll-snap-align: start;
+  --columns: 5;
+}
+
+@container dtstage (min-width: 1100px) {
+  .dt-home-cover { --columns: 6; }
+}
+
+@container dtstage (max-width: 860px) {
+  .dt-home-cover { --columns: 4; }
+}
+
+@container dtstage (max-width: 660px) {
+  .dt-home-cover { --columns: 3; }
+}
+
+@container dtstage (max-width: 520px) {
+  .dt-home-cover { --columns: 2; }
   .dt-editorial-duo-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 16px;
   }
 }
-
-.dt-apple-poster-daily {
-  background:
-    radial-gradient(circle at 18% 18%, rgba(164, 198, 255, 0.56) 0%, transparent 52%),
-    radial-gradient(circle at 86% 24%, rgba(250, 74, 125, 0.42) 0%, transparent 54%),
-    linear-gradient(142deg, #3a61d6 0%, #24388c 48%, #151b3b 100%);
-}
-
-.dt-apple-poster-fm {
-  background:
-    radial-gradient(circle at 22% 16%, rgba(110, 231, 183, 0.50) 0%, transparent 50%),
-    radial-gradient(circle at 84% 28%, rgba(56, 189, 248, 0.45) 0%, transparent 54%),
-    linear-gradient(142deg, #0d9473 0%, #0f5d63 50%, #102a38 100%);
-}
-
 </style>

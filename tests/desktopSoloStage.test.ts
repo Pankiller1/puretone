@@ -1,14 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { compileTemplate, parse as parseSfc } from 'vue/compiler-sfc';
-import { describe, expect, it } from 'vitest';
+import { createPinia } from 'pinia';
+import { createSSRApp } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import { describe, expect, it, vi } from 'vitest';
 import {
   SOLO_LYRIC_DIM_OPACITY,
   SOLO_LYRIC_GAP_FADE_MS,
   SOLO_LYRIC_GAP_HOLD_MS,
   getSoloLyricState,
 } from '@/utils/soloLyrics';
-import { sanitizeDesktopImmersiveMode } from '@/desktop/desktopState';
+import { sanitizeDesktopImmersiveMode, useDesktopStore } from '@/desktop/desktopState';
+import DesktopImmersiveStage from '@/desktop/DesktopImmersiveStage.vue';
+import { usePlayerStore } from '@/stores/player';
+import { useSettingsStore } from '@/stores/settings';
 import { zhCN, zhTW, enUS } from '@/i18n/messages';
 
 const rootDir = path.resolve(__dirname, '..');
@@ -110,7 +116,10 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
     expect(code).toContain('transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1);');
     expect(code).toContain('transition-duration: 1800ms;');
     expect(code).toContain('transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);');
-    expect(code).toContain('filter: blur(2.2px) drop-shadow(0 2px 10px rgba(0, 0, 0, 0.35));');
+    expect(code).toContain('.dt-solo-reflection.is-far');
+    expect(code).toContain('prefers-reduced-motion: no-preference');
+    expect(code).toContain('.dt-solo-stage.has-motion.is-playing.has-line .dt-solo-spotlight');
+    expect(code).toContain('var(--stage-energy)');
     expect(code).not.toContain('text-shadow:');
     expect(code).toContain('-webkit-line-clamp: 2;');
     // Basic playback controls remain available inside Solo mode.
@@ -134,5 +143,44 @@ describe('Desktop macOS Solo Monologue Stage Mode', () => {
     const settingsView = readText('src/desktop/views/DesktopSettingsView.vue');
     expect(settingsView).not.toContain('data-settings-solo-perspective-row');
     expect(settingsView).not.toContain('desktopSoloPerspective');
+  });
+
+  it('4. keeps one readable lyric and two decorative reflections, with the beam dimmed during gaps', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    try {
+      const render = async (position: number, buffering = false, motion = true) => {
+        const pinia = createPinia();
+        const app = createSSRApp(DesktopImmersiveStage).use(pinia);
+        const desktop = useDesktopStore(pinia);
+        desktop.immersiveMode = 'solo';
+        desktop.immersiveOpen = true;
+        const player = usePlayerStore(pinia);
+        player.lyrics.lines = lines;
+        player.currentTimeMs = position;
+        player.audioEnergy = 0.75;
+        player.isPlaying = true;
+        player.isBuffering = buffering;
+        useSettingsStore(pinia).desktopImmersiveMotion = motion;
+        return renderToString(app);
+      };
+      const active = await render(1600);
+      expect(active).toContain('has-line is-playing has-motion');
+      expect(active).toContain('class="dt-solo-spotlight" aria-hidden="true"');
+      expect(active.match(/class="dt-solo-reflection[^"]*" aria-hidden="true"/g)).toHaveLength(2);
+      expect(active.match(/第一句歌词/g)).toHaveLength(3);
+      const intro = await render(0);
+      expect(intro).not.toContain('dt-solo-reflection');
+      expect(intro).toContain('dt-solo-spotlight');
+      expect(intro).not.toContain('has-line');
+      const gap = await render(9600);
+      expect(gap).not.toContain('has-line');
+      expect(gap).toContain('is-hold');
+      expect(await render(1600, true)).not.toContain('is-playing');
+      expect(await render(1600, false, false)).not.toContain('has-motion');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
   });
 });

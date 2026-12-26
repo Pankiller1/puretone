@@ -404,13 +404,12 @@ onUnmounted(() => {
 <template>
   <aside
     class="dt-floating-panel h-full flex flex-col shrink-0 transition-[width] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden select-none"
-    :class="desktop.sidebarCollapsed ? 'w-[64px]' : 'w-[220px]'"
-    :style="{ width: desktop.sidebarCollapsed ? '64px' : '220px' }"
+    style="width: var(--dt-sidebar-width)"
     data-desktop-sidebar
   >
     <div
       ref="sidebarScrollRef"
-      class="flex-1 min-h-0 overflow-hidden dt-no-scrollbar px-2.5 pt-2.5 pb-3 space-y-5"
+      class="flex-1 min-h-0 overflow-hidden dt-no-scrollbar px-2.5 pt-3 pb-3 space-y-5"
       data-sidebar-wheel-scroll
       @wheel="onSidebarWheel"
     >
@@ -418,7 +417,7 @@ onUnmounted(() => {
       <div>
         <div
           v-if="!desktop.sidebarCollapsed"
-          class="px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]"
+          class="px-2.5 pb-1.5 text-[11.5px] font-semibold text-[var(--text-secondary)]"
         >
           {{ t('desktop.nav.discover') }}
         </div>
@@ -427,17 +426,18 @@ onUnmounted(() => {
             v-for="item in discoverNav"
             :key="item.id"
             type="button"
-            class="w-full h-8.5 px-2.5 rounded-lg border-0 flex items-center gap-2.5 text-[13px] font-medium transition-colors cursor-pointer"
+            class="dt-nav-item w-full h-8.5 rounded-lg border-0 flex items-center gap-2.5 text-[13.5px] transition-colors cursor-pointer"
             :class="[
-              desktop.sidebarCollapsed ? 'justify-center px-0' : '',
+              desktop.sidebarCollapsed ? 'justify-center px-0' : 'px-2.5',
               isRouteActive(item.path)
                 ? 'dt-nav-active'
                 : 'bg-transparent text-[var(--text-primary)] hover:bg-[var(--dt-hover-row)]',
             ]"
+            :aria-current="isRouteActive(item.path) ? 'page' : undefined"
             :title="desktop.sidebarCollapsed ? item.label : undefined"
             @click="router.push(item.path)"
           >
-            <Icon :icon="item.icon" class="w-[17px] h-[17px] shrink-0" />
+            <Icon :icon="item.icon" class="w-[18px] h-[18px] shrink-0 am-accent-text" />
             <span v-if="!desktop.sidebarCollapsed" class="truncate">{{ item.label }}</span>
           </button>
         </div>
@@ -447,7 +447,7 @@ onUnmounted(() => {
       <div v-if="libraryNav.length">
         <div
           v-if="!desktop.sidebarCollapsed"
-          class="px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]"
+          class="px-2.5 pb-1.5 text-[11.5px] font-semibold text-[var(--text-secondary)]"
         >
           {{ t('desktop.nav.librarySection') }}
         </div>
@@ -456,17 +456,18 @@ onUnmounted(() => {
             v-for="item in libraryNav"
             :key="item.id"
             type="button"
-            class="w-full h-8.5 px-2.5 rounded-lg border-0 flex items-center gap-2.5 text-[13px] font-medium transition-colors cursor-pointer"
+            class="dt-nav-item w-full h-8.5 rounded-lg border-0 flex items-center gap-2.5 text-[13.5px] transition-colors cursor-pointer"
             :class="[
-              desktop.sidebarCollapsed ? 'justify-center px-0' : '',
+              desktop.sidebarCollapsed ? 'justify-center px-0' : 'px-2.5',
               isRouteActive(item.path)
                 ? 'dt-nav-active'
                 : 'bg-transparent text-[var(--text-primary)] hover:bg-[var(--dt-hover-row)]',
             ]"
+            :aria-current="isRouteActive(item.path) ? 'page' : undefined"
             :title="desktop.sidebarCollapsed ? item.label : undefined"
             @click="router.push(item.path)"
           >
-            <Icon :icon="item.icon" class="w-[17px] h-[17px] shrink-0" />
+            <Icon :icon="item.icon" class="w-[18px] h-[18px] shrink-0 am-accent-text" />
             <span v-if="!desktop.sidebarCollapsed" class="truncate flex-1 text-left">{{ item.label }}</span>
           </button>
         </div>
@@ -476,18 +477,18 @@ onUnmounted(() => {
       <div v-if="pinnedExtensionNav.length" data-sidebar-extensions-section>
         <div
           v-if="!desktop.sidebarCollapsed"
-          class="px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]"
+          class="px-2.5 pb-1.5 text-[11.5px] font-semibold text-[var(--text-secondary)]"
         >
-          扩展工具
+          {{ t('desktop.nav.pinnedPlugins') }}
         </div>
         <div class="space-y-0.5">
           <button
             v-for="ext in pinnedExtensionNav"
             :key="ext.id"
             type="button"
-            class="w-full h-8.5 px-2.5 rounded-lg border-0 flex items-center gap-2.5 text-[13px] font-medium transition-colors cursor-pointer"
+            class="dt-nav-item w-full h-8.5 rounded-lg border-0 flex items-center gap-2.5 text-[13.5px] transition-colors cursor-pointer"
             :class="[
-              desktop.sidebarCollapsed ? 'justify-center px-0' : '',
+              desktop.sidebarCollapsed ? 'justify-center px-0' : 'px-2.5',
               isPinnedExtensionActive(ext)
                 ? 'dt-nav-active'
                 : 'bg-transparent text-[var(--text-primary)] hover:bg-[var(--dt-hover-row)]',
@@ -496,7 +497,7 @@ onUnmounted(() => {
             data-sidebar-pinned-plugin
             @click="openPinnedExtension(ext)"
           >
-            <Icon :icon="ext.icon" class="w-[17px] h-[17px] shrink-0" />
+            <Icon :icon="ext.icon" class="w-[18px] h-[18px] shrink-0 am-accent-text" />
             <span v-if="!desktop.sidebarCollapsed" class="truncate flex-1 text-left">{{ ext.label }}</span>
             <span
               v-if="!desktop.sidebarCollapsed && ext.badge > 0"
@@ -516,7 +517,7 @@ onUnmounted(() => {
       <!-- EchoMusic Dual-Category Playlists (Section Toolbar + Full-Width Tab Switcher) -->
       <div v-if="!desktop.sidebarCollapsed && settings.isDesktopSidebarItemVisible('playlists')" data-sidebar-playlists-section>
         <div class="px-2 pb-1.5 flex items-center justify-between gap-1">
-          <span class="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)] select-none">
+          <span class="text-[11.5px] font-semibold text-[var(--text-secondary)] select-none">
             {{ t('desktop.nav.playlists') }}
           </span>
 

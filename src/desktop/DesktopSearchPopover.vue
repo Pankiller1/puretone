@@ -13,7 +13,6 @@ import { echoSystem } from '@/native/echoSystem';
 import { usePlaylistsStore } from '@/stores/playlists';
 import { useSettingsStore } from '@/stores/settings';
 import { useI18n } from '@/i18n';
-import { isMacDesktopRuntime } from '@/platform/runtime';
 import { useDesktopStore } from './desktopState';
 
 const SEARCH_HISTORY_KEY = 'search.history.v1';
@@ -24,7 +23,6 @@ const playlistsStore = usePlaylistsStore();
 const settings = useSettingsStore();
 const desktop = useDesktopStore();
 const { t } = useI18n();
-const isMac = computed(() => desktop.windowState.platform === 'macos' || isMacDesktopRuntime());
 
 const inputRef = ref<HTMLInputElement | null>(null);
 const containerRef = ref<HTMLElement | null>(null);
@@ -168,29 +166,31 @@ onUnmounted(() => {
   <div
     ref="containerRef"
     class="relative"
-    style="width: clamp(190px, 28vw, 400px);"
+    :class="{ 'dt-search-open': open }"
+    :style="{ width: desktop.isMac ? '100%' : 'min(100%, clamp(240px, 30vw, 400px))' }"
     data-desktop-search
     data-desktop-inline-search
   >
     <div
-      class="dt-glass-pill-control h-[30px] px-3 rounded-full flex items-center gap-2 transition-all"
+      class="dt-search-field h-8 px-3 rounded-full flex items-center gap-2 transition-colors"
       :class="
         open
           ? 'ring-2 ring-[var(--accent)]/30 bg-[var(--bg-card)]/95'
-          : 'hover:bg-[var(--dt-hover-row)]'
+          : 'bg-[var(--dt-glass-pill-bg)] hover:bg-[var(--dt-hover-row)]'
       "
     >
       <Icon
         :icon="iconSearch"
-        class="w-3.5 h-3.5 shrink-0 transition-colors"
-        :class="open ? 'am-accent-text' : 'text-[var(--text-tertiary)]'"
+        class="w-4 h-4 shrink-0 transition-colors"
+        :class="open ? 'am-accent-text' : 'text-[var(--text-secondary)]'"
       />
       <input
         ref="inputRef"
         v-model="query"
         type="text"
-        :placeholder="t('desktop.search.placeholder')"
-        class="flex-1 min-w-0 bg-transparent border-0 outline-none text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)]"
+        :placeholder="desktop.isMac ? t('search.title') : t('desktop.search.placeholder')"
+        :aria-label="t('desktop.search.placeholder')"
+        class="flex-1 min-w-0 bg-transparent border-0 outline-none text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
         @focus="onFocus"
         @keydown.enter.prevent="submitSearch()"
         @keydown.esc.stop="closePopover"
@@ -206,9 +206,9 @@ onUnmounted(() => {
       </button>
       <kbd
         v-else
-        class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-medium text-[var(--text-tertiary)] bg-[var(--dt-canvas-solid)]/65 border border-[var(--dt-hairline)] leading-none select-none shrink-0"
+        class="text-[11px] font-sans font-medium text-[var(--text-secondary)] leading-none select-none shrink-0"
       >
-        {{ isMac ? '⌘ K' : 'Ctrl K' }}
+        {{ desktop.isMac ? '⌘ K' : 'Ctrl K' }}
       </kbd>
     </div>
 
@@ -216,7 +216,7 @@ onUnmounted(() => {
     <Transition name="dt-popover">
       <div
         v-if="open"
-        class="dt-popover dt-popover-origin-top absolute left-0 right-0 top-[38px] rounded-[18px] p-3 z-[90] max-h-[420px] dt-scroll"
+        class="dt-search-results dt-popover dt-popover-origin-top absolute left-0 right-0 top-[38px] rounded-[18px] p-3 z-[90] max-h-[420px] dt-scroll"
       >
         <button
           v-if="query.trim()"

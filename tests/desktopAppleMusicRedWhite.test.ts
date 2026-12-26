@@ -43,6 +43,14 @@ describe('macOS Desktop Song Table Refinement & Themed Accent Surfaces', () => {
 });
 
 describe('macOS Desktop Home Streamlining', () => {
+  it('keeps listening history in the sidebar and out of Home', () => {
+    const home = readText('src/desktop/views/DesktopHomeView.vue');
+    expect(home).not.toContain('data-desktop-home-recent');
+    expect(home).not.toContain('recentPlays');
+    expect(home).not.toContain("'/recent'");
+    expect(readText('src/desktop/DesktopSidebar.vue')).toContain("path: '/recent'");
+  });
+
   it('removes quick access, official charts, new song express, and playlist plaza from desktop home', () => {
     const home = readText('src/desktop/views/DesktopHomeView.vue');
     expect(home).not.toContain('data-desktop-home-quick-picks');
@@ -60,7 +68,6 @@ describe('macOS Desktop Home Streamlining', () => {
     // Kept personalized sections.
     expect(home).toContain('data-desktop-home-editorial-picks');
     expect(home).toContain('data-desktop-home-playlists');
-    expect(home).toContain('data-desktop-home-recent');
     expect(home).toContain('data-desktop-home-follow-new');
   });
 });

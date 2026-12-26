@@ -1,14 +1,8 @@
-/**
- * Pure geometry & interaction math for the desktop macOS "Cover Gallery"
- * immersive stage mode (4th stage mode).
- *
- * Visual language: flat horizontal row of covers with a subtle 3D shelf effect
- * (distance-based scale, slight Y-axis tilt, depth drop, soft opacity falloff).
- * No domino tipping / no strong CoverFlow arc.
- */
-
-export const COVER_RAIL_VISIBLE_RADIUS = 5;
-export const COVER_RAIL_PITCH_RATIO = 0.35;
+// The rail uses continuous positions while dragging. Only resolve a position
+// into the queue's display order when reading a song or committing playback.
+export const COVER_RAIL_VISIBLE_RADIUS = 4;
+export const COVER_RAIL_CAPACITY = 2 * COVER_RAIL_VISIBLE_RADIUS + 1;
+export const COVER_RAIL_PITCH_RATIO = 0.48;
 export const COVER_RAIL_PERSPECTIVE_PX = 1200;
 export const COVER_RAIL_OVERSCROLL_DAMPING = 0.26;
 
@@ -20,16 +14,19 @@ export interface CoverRailCardTransform {
   rotateYDeg: number;
   opacity: number;
   shadeOpacity: number;
+  blurPx: number;
   zIndex: number;
 }
 
-// Indexed by |offset| stops: 0, ±1, ±2, ±3, ±4, ±5, ≥6
-// Keeps the center cover prominent while fitting 5 covers on each side on screen.
-const SCALE_STOPS = [1, 0.86, 0.74, 0.64, 0.55, 0.49, 0.44] as const;
-const TILT_STOPS = [0, 10, 17, 23, 28, 31, 33] as const;
-const DROP_STOPS = [0, 10, 18, 26, 32, 36, 39] as const;
-const OPACITY_STOPS = [1, 1, 0.95, 0.84, 0.68, 0.48, 0] as const;
-const SHADE_STOPS = [0, 0.08, 0.14, 0.2, 0.25, 0.28, 0.3] as const;
+// Keep the closest neighbour almost half a cover away. Compress later gaps
+// so the fourth cover's outer edge still fits at 30% of the deck width.
+const DISTANCE_STOPS = [0, 1, 1.8, 2.42, 2.88, 3.28] as const;
+const SCALE_STOPS = [1, 0.86, 0.74, 0.64, 0.55, 0.5] as const;
+const TILT_STOPS = [0, 10, 17, 23, 28, 30] as const;
+const DROP_STOPS = [0, 10, 18, 26, 32, 36] as const;
+const OPACITY_STOPS = [1, 1, 0.95, 0.84, 0.68, 0] as const;
+const SHADE_STOPS = [0, 0.12, 0.28, 0.5, 0.72, 0.85] as const;
+const BLUR_STOPS = [0, 0, 0, 1.2, 3, 4] as const;
 
 function interpolateStops(stops: readonly number[], absOffset: number): number {
   if (!Number.isFinite(absOffset) || absOffset <= 0) return stops[0];
@@ -48,26 +45,37 @@ export function clampCoverRailIndex(index: number, total: number): number {
   return Math.max(0, Math.min(maxIndex, Math.round(raw)));
 }
 
+// A full gallery can borrow its neighbours from the other end of the queue.
+// Short queues keep their real ends and rubber-band without duplicate covers.
+export function coverRailIndex(position: number, total: number): number {
+  if (total < COVER_RAIL_CAPACITY) return clampCoverRailIndex(position, total);
+  return ((Math.round(position) % total) + total) % total;
+}
+
+export function nearestCoverRailPosition(index: number, from: number, total: number): number {
+  if (total < COVER_RAIL_CAPACITY) return clampCoverRailIndex(index, total);
+  return index + Math.round((from - index) / total) * total;
+}
+
 export function getCoverRailVisibleRange(
   centerIndex: number,
   total: number,
-  radius = COVER_RAIL_VISIBLE_RADIUS,
 ): { start: number; end: number } {
-  const safeTotal = Number.isFinite(total) ? Math.floor(total) : 0;
-  if (safeTotal <= 0) return { start: 0, end: 0 };
-  const safeRadius = Math.max(0, Math.floor(Number.isFinite(radius) ? radius : COVER_RAIL_VISIBLE_RADIUS));
-  const center = clampCoverRailIndex(centerIndex, safeTotal);
-  return {
-    start: Math.max(0, center - safeRadius),
-    end: Math.min(safeTotal - 1, center + safeRadius),
-  };
+  if (total <= 0) return { start: 0, end: -1 };
+  const radius = COVER_RAIL_VISIBLE_RADIUS;
+  if (total >= COVER_RAIL_CAPACITY) {
+    const center = Math.round(centerIndex);
+    return { start: center - radius, end: center + radius };
+  }
+  const center = clampCoverRailIndex(centerIndex, total);
+  return { start: Math.max(0, center - radius), end: Math.min(total - 1, center + radius) };
 }
 
 export function computeCoverRailCardSize(stageWidth: number, stageHeight: number): number {
   const w = Number.isFinite(stageWidth) && stageWidth > 0 ? stageWidth : 0;
   const h = Number.isFinite(stageHeight) && stageHeight > 0 ? stageHeight : 0;
   if (w <= 0 || h <= 0) return 300;
-  return Math.round(Math.max(200, Math.min(400, Math.min(w * 0.25, h * 0.66))));
+  return Math.round(Math.min(480, w * 0.3, h * 0.78));
 }
 
 /**
@@ -77,6 +85,7 @@ export function computeCoverRailCardSize(stageWidth: number, stageHeight: number
 export function applyCoverRailOverscroll(rawPosition: number, maxIndex: number): number {
   const safeMax = Math.max(0, Math.floor(Number.isFinite(maxIndex) ? maxIndex : 0));
   const pos = Number.isFinite(rawPosition) ? rawPosition : 0;
+  if (safeMax + 1 >= COVER_RAIL_CAPACITY) return pos;
   if (pos < 0) return pos * COVER_RAIL_OVERSCROLL_DAMPING;
   if (pos > safeMax) {
     return safeMax + (pos - safeMax) * COVER_RAIL_OVERSCROLL_DAMPING;
@@ -86,8 +95,7 @@ export function applyCoverRailOverscroll(rawPosition: number, maxIndex: number):
 
 /**
  * Projects drag/wheel release velocity (in queue-index units per second) to
- * the nearest clamped queue index. Fast flicks can skip 1–3 covers but always
- * snap to a valid queue index (0..maxIndex), never wrap.
+ * the nearest rail position. A full rail can move through the queue seam.
  */
 export function computeCoverRailSnapTarget(
   focusPosition: number,
@@ -98,6 +106,7 @@ export function computeCoverRailSnapTarget(
   const pos = Number.isFinite(focusPosition) ? focusPosition : 0;
   const vel = Number.isFinite(velocity) ? velocity : 0;
   const projected = pos + Math.max(-2.2, Math.min(2.2, vel * 0.18));
+  if (safeMax + 1 >= COVER_RAIL_CAPACITY) return Math.round(projected);
   return Math.max(0, Math.min(safeMax, Math.round(projected)));
 }
 
@@ -116,12 +125,13 @@ export function computeCoverRailCardTransform(
   const scale = interpolateStops(SCALE_STOPS, abs);
   const tiltDeg = interpolateStops(TILT_STOPS, abs);
   const dropPx = interpolateStops(DROP_STOPS, abs);
-  const opacity = interpolateStops(OPACITY_STOPS, abs);
+  // Fade the outgoing slot completely before the window advances half a step.
+  const opacity = interpolateStops(OPACITY_STOPS, abs + Math.max(0, abs - COVER_RAIL_VISIBLE_RADIUS));
   const shadeOpacity = interpolateStops(SHADE_STOPS, abs);
 
   return {
     offset: safeOffset,
-    tx: safeOffset * safePitch,
+    tx: sign * interpolateStops(DISTANCE_STOPS, abs) * safePitch,
     ty: dropPx,
     scale,
     // Right-side cards turn their inner edge toward the center (matching the
@@ -129,6 +139,7 @@ export function computeCoverRailCardTransform(
     rotateYDeg: sign === 0 ? 0 : -sign * tiltDeg,
     opacity,
     shadeOpacity,
+    blurPx: interpolateStops(BLUR_STOPS, abs),
     zIndex: Math.round(1000 - abs * 100),
   };
 }

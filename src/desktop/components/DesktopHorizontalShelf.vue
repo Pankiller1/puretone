@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue';
+import { onMounted, onUnmounted, onUpdated, ref } from 'vue';
 import { Icon } from '@iconify/vue';
 import iconChevronLeft from '@iconify/icons-tabler/chevron-left';
 import iconChevronRight from '@iconify/icons-tabler/chevron-right';
@@ -36,8 +36,10 @@ function updateScrollBounds() {
 function scrollByPage(direction: -1 | 1) {
   const el = scrollerRef.value;
   if (!el) return;
-  const delta = Math.max(280, Math.round(el.clientWidth * 0.78)) * direction;
-  el.scrollBy({ left: delta, behavior: 'smooth' });
+  // A page consists of whole covers, including the gap before the next cover.
+  const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollBy({ left: (el.clientWidth + gap) * direction, behavior: reducedMotion ? 'auto' : 'smooth' });
 }
 
 function onShelfWheel(e: WheelEvent) {
@@ -59,6 +61,9 @@ onMounted(() => {
   }
 });
 
+// A refreshed playlist can change the number of cards without resizing the shelf.
+onUpdated(updateScrollBounds);
+
 onUnmounted(() => {
   resizeObserver?.disconnect();
   resizeObserver = null;
@@ -66,7 +71,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="group/shelf relative min-w-0 w-full max-w-full" data-desktop-horizontal-shelf>
+  <section class="relative min-w-0 w-full max-w-full" data-desktop-horizontal-shelf>
     <div class="flex items-center justify-between gap-3 mb-3.5 min-w-0">
       <button
         v-if="clickableTitle"
@@ -118,35 +123,13 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div class="relative min-w-0 overflow-hidden">
-      <button
-        v-if="canScrollLeft"
-        type="button"
-        class="dt-popover absolute left-2 top-[40%] -translate-y-1/2 z-20 w-8 h-8 rounded-full flex items-center justify-center text-[var(--text-primary)] opacity-0 group-hover/shelf:opacity-100 hover:scale-105 active:scale-95 transition-all duration-120 cursor-pointer"
-        aria-label="向左滚动"
-        @click="scrollByPage(-1)"
-      >
-        <Icon :icon="iconChevronLeft" class="w-4.5 h-4.5" />
-      </button>
-
-      <div
-        ref="scrollerRef"
-        class="dt-no-scrollbar flex gap-4 overflow-x-auto scroll-smooth pb-1 pr-1"
-        @scroll.passive="updateScrollBounds"
-        @wheel="onShelfWheel"
-      >
-        <slot />
-      </div>
-
-      <button
-        v-if="canScrollRight"
-        type="button"
-        class="dt-popover absolute right-2 top-[40%] -translate-y-1/2 z-20 w-8 h-8 rounded-full flex items-center justify-center text-[var(--text-primary)] opacity-0 group-hover/shelf:opacity-100 hover:scale-105 active:scale-95 transition-all duration-120 cursor-pointer"
-        aria-label="向右滚动"
-        @click="scrollByPage(1)"
-      >
-        <Icon :icon="iconChevronRight" class="w-4.5 h-4.5" />
-      </button>
+    <div
+      ref="scrollerRef"
+      class="dt-no-scrollbar flex gap-4 overflow-x-auto snap-x snap-proximity pb-1"
+      @scroll.passive="updateScrollBounds"
+      @wheel="onShelfWheel"
+    >
+      <slot />
     </div>
   </section>
 </template>

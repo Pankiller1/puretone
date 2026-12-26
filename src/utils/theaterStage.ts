@@ -5,6 +5,8 @@ export interface TheaterPlacement {
   yPct: number;
   rotationDeg: number;
   zone: number;
+  seed: number;
+  throwDeg: number;
 }
 
 function hashString(input: string): number {
@@ -31,46 +33,42 @@ export function getTheaterPlacement(songKey: string, lineIndex: number, text: st
   const zone = (baseHash % 9 + safeLine * 4) % 9;
   const col = zone % 3;
   const row = Math.floor(zone / 3);
-  const xs = [34, 50, 66] as const;
-  const ys = [30, 45, 60] as const;
+  const xs = [37, 50, 63] as const;
+  const ys = [30, 43, 56] as const;
   const jitterX = ((lineHash % 1000) / 1000 - 0.5) * 4;
   const jitterY = (((lineHash >>> 10) % 1000) / 1000 - 0.5) * 5;
-  const rotation = (((lineHash >>> 20) % 1000) / 1000 - 0.5) * 7;
+  // Fling toward the open side of the screen. Alternate the slant on successive lines.
+  const direction = col === 2 || (col === 1 && (lineHash & 1)) ? 180 : 0;
+  const slant = (baseHash + safeLine) % 2 ? -1 : 1;
+  const angle = 9 + ((lineHash >>> 20) % 30);
+  const rotation = slant * (0.6 + (angle - 9) * 0.065);
   const round2 = (value: number) => Math.round(value * 100) / 100;
   return {
     xPct: round2(xs[col] + jitterX),
     yPct: round2(ys[row] + jitterY),
     rotationDeg: round2(rotation),
     zone,
+    seed: lineHash,
+    throwDeg: direction + slant * angle,
   };
 }
 
-const FALLBACK_PIGMENTS = ['#FF4D6D', '#FFB347', '#5EEAD4', '#C084FC', '#60A5FA', '#F472B6'];
+// Keep the album ink throughout a track. Only the secondary wash changes between lines.
+const WASH_TINTS = ['#27E3C0', '#FF593F', '#F6AE36', '#CD73FF', '#19C9F4', '#FF4181'];
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
 
-/**
- * Bright gouache pigments for the watercolor wash. Cover-extracted accents come first,
- * then fall back to vibrant rouge / gold / mint / violet tones when a palette color is unavailable.
- */
 export function getTheaterPigments(
   palette: CoverPalette | null | undefined,
   seed = 0,
 ): [string, string, string] {
-  const candidates: string[] = [];
-  const pushUnique = (raw: unknown) => {
-    const value = String(raw || '').trim();
-    if (!HEX_COLOR_RE.test(value)) return;
-    const upper = value.toUpperCase();
-    if (candidates.includes(upper)) return;
-    candidates.push(upper);
+  const pigment = (hex: string | undefined, fallback: string) => {
+    const color = hex?.trim() || '';
+    return HEX_COLOR_RE.test(color) ? color.toUpperCase() : fallback;
   };
-  pushUnique(palette?.accentLight);
-  pushUnique(palette?.accentDark);
-  for (const color of FALLBACK_PIGMENTS) pushUnique(color);
-  const start = Math.abs(Math.floor(Number(seed) || 0)) % candidates.length;
+  const index = Number.isFinite(seed) ? Math.abs(Math.trunc(seed)) % WASH_TINTS.length : 0;
   return [
-    candidates[start % candidates.length],
-    candidates[(start + 1) % candidates.length],
-    candidates[(start + 2) % candidates.length],
+    pigment(palette?.accentLight, '#356B82'),
+    pigment(palette?.accentDark, '#87C5CC'),
+    WASH_TINTS[index],
   ];
 }

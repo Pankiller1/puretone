@@ -530,7 +530,7 @@ defineExpose({
 <template>
   <div
     ref="tableRootRef"
-    class="px-6 pb-28 select-none outline-none relative"
+    class="px-6 pb-28 select-none outline-none relative dt-stage-pad-x"
     tabindex="0"
     data-desktop-song-table
     @keydown="onTableKeydown"
@@ -626,7 +626,7 @@ defineExpose({
 
     <!-- Sticky Sortable Column Header (macOS Apple Music Crisp Hairline Header + Batch Toggle) -->
     <div
-      class="dt-table-grid sticky top-0 z-10 grid items-center gap-3 px-3 py-2 text-[11px] font-medium tracking-[0.02em] text-[var(--text-tertiary)] border-b border-[var(--hairline)] bg-[var(--dt-canvas-solid)]/92 backdrop-blur-xl"
+      class="dt-table-grid sticky top-0 z-10 grid items-center gap-3 px-3 py-2 text-[12px] font-semibold text-[var(--text-secondary)] border-b border-[var(--hairline)] bg-[var(--dt-canvas-solid)]/92 backdrop-blur-xl"
     >
       <div class="flex items-center justify-center gap-1">
         <button
@@ -653,7 +653,7 @@ defineExpose({
       <button
         type="button"
         class="flex items-center gap-1 border-0 bg-transparent p-0 text-left cursor-pointer hover:text-[var(--text-primary)] transition-colors"
-        :class="sortColumn === 'title' ? 'am-accent-text' : 'text-[var(--text-tertiary)]'"
+        :class="sortColumn === 'title' ? 'am-accent-text' : 'text-[var(--text-secondary)]'"
         @click="toggleColumnSort('title')"
       >
         <span>{{ t('desktop.table.colSong') }}</span>
@@ -667,7 +667,7 @@ defineExpose({
       <button
         type="button"
         class="flex items-center gap-1 border-0 bg-transparent p-0 text-left cursor-pointer hover:text-[var(--text-primary)] transition-colors"
-        :class="sortColumn === 'artist' ? 'am-accent-text' : 'text-[var(--text-tertiary)]'"
+        :class="sortColumn === 'artist' ? 'am-accent-text' : 'text-[var(--text-secondary)]'"
         @click="toggleColumnSort('artist')"
       >
         <span>{{ t('desktop.table.colArtist') }}</span>
@@ -681,7 +681,7 @@ defineExpose({
       <button
         type="button"
         class="dt-col-album flex items-center gap-1 border-0 bg-transparent p-0 text-left cursor-pointer hover:text-[var(--text-primary)] transition-colors"
-        :class="sortColumn === 'album' ? 'am-accent-text' : 'text-[var(--text-tertiary)]'"
+        :class="sortColumn === 'album' ? 'am-accent-text' : 'text-[var(--text-secondary)]'"
         @click="toggleColumnSort('album')"
       >
         <span>{{ t('desktop.table.colAlbum') }}</span>
@@ -695,7 +695,7 @@ defineExpose({
       <button
         type="button"
         class="flex items-center justify-end gap-1 pr-2 border-0 bg-transparent p-0 cursor-pointer hover:text-[var(--text-primary)] transition-colors"
-        :class="sortColumn === 'duration' ? 'am-accent-text' : 'text-[var(--text-tertiary)]'"
+        :class="sortColumn === 'duration' ? 'am-accent-text' : 'text-[var(--text-secondary)]'"
         @click="toggleColumnSort('duration')"
       >
         <Icon
@@ -773,10 +773,8 @@ defineExpose({
             </button>
 
             <div class="group-hover:hidden flex items-center justify-center">
-              <div v-if="isCurrent(entry.song)" class="flex items-end gap-[2px] h-3.5">
-                <span class="eq-bar w-[2.5px] rounded-full bg-[var(--accent)]" :class="{ paused: !player.isPlaying }" />
-                <span class="eq-bar w-[2.5px] rounded-full bg-[var(--accent)]" :class="{ paused: !player.isPlaying }" />
-                <span class="eq-bar w-[2.5px] rounded-full bg-[var(--accent)]" :class="{ paused: !player.isPlaying }" />
+              <div v-if="isCurrent(entry.song)" class="dt-eq-wave" :class="{ 'is-paused': !player.isPlaying }">
+                <span /><span /><span />
               </div>
               <span
                 v-else-if="showRankMedal && displayIdx < 3"
@@ -837,7 +835,7 @@ defineExpose({
           <div class="min-w-0">
             <button
               type="button"
-              class="max-w-full truncate text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline border-0 bg-transparent p-0 text-left cursor-pointer"
+              class="max-w-full truncate text-[13px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline border-0 bg-transparent p-0 text-left cursor-pointer"
               @click.stop="
                 openArtistProfileFromSong(entry.song, router, ui, {
                   resolving: t('artist.resolving'),
@@ -854,7 +852,7 @@ defineExpose({
             <button
               v-if="entry.song.album"
               type="button"
-              class="max-w-full truncate text-[12px] text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:underline border-0 bg-transparent p-0 text-left cursor-pointer"
+              class="max-w-full truncate text-[13px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline border-0 bg-transparent p-0 text-left cursor-pointer"
               @click.stop="
                 openAlbumFromSong(entry.song, router, ui, t('album.empty'))
               "

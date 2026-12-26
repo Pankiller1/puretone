@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import type { PlaylistActionContext, Song } from '@/types/music';
 import { echoPlayer, type DesktopAudioOutputDevice } from '@/native/echoPlayer';
-import { isDesktopRuntime } from '@/platform/runtime';
+import { isDesktopRuntime, isMacDesktopRuntime } from '@/platform/runtime';
 import {
   tauriSystemBridge,
   type DesktopLyricsWindowState,
@@ -41,7 +41,6 @@ export interface DesktopContextMenuState {
 
 export const useDesktopStore = defineStore('desktop', () => {
   const sidebarCollapsed = ref(false);
-  const inspectorOpen = ref(typeof window !== 'undefined' && window.innerWidth >= 1220);
   const inspectorTab = ref<DesktopInspectorTab>('lyrics');
   const immersiveOpen = ref(false);
   const immersiveMode = ref<DesktopImmersiveMode>('studio');
@@ -66,6 +65,10 @@ export const useDesktopStore = defineStore('desktop', () => {
     miniMode: false,
     platform: 'windows',
   });
+
+  const isMac = computed(() => windowState.value.platform === 'macos' || isMacDesktopRuntime());
+  // On macOS the library opens at full width. Lyrics and queue are available from the toolbar.
+  const inspectorOpen = ref(!isMac.value && typeof window !== 'undefined' && window.innerWidth >= 1220);
 
   const miniPlayerMode = ref(false);
   const desktopLyricsState = ref<DesktopLyricsWindowState>({
@@ -361,6 +364,7 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   return {
+    isMac,
     sidebarCollapsed,
     inspectorOpen,
     inspectorTab,

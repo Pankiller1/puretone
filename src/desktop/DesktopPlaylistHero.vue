@@ -44,9 +44,9 @@ const emit = defineEmits<{
 
 <template>
   <section class="dt-hero-wrap px-8 pt-7 pb-6 flex items-end gap-7 dt-stage-pad" data-desktop-playlist-hero>
-    <!-- Borderless Apple Music Artwork with Deep Ambient Drop Shadow (Supports Dynamic Album Video) -->
+    <!-- Square artwork, including animated album covers -->
     <div
-      class="dt-hero-art w-[224px] h-[224px] rounded-[13px] overflow-hidden shrink-0 ring-1 ring-inset ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_22px_54px_rgba(15,23,42,0.22)] bg-[var(--bg-subtle)] relative"
+      class="dt-hero-art aspect-square rounded-[12px] overflow-hidden shrink-0 ring-1 ring-inset ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_6px_18px_rgba(0,0,0,0.12)] bg-[var(--bg-subtle)] relative"
     >
       <video
         v-if="dynamicCoverVideoUrl"
@@ -72,19 +72,19 @@ const emit = defineEmits<{
     <!-- Right Editorial Meta & Apple Music Action Row -->
     <div class="flex-1 min-w-0 pb-0.5">
       <div v-if="badgeText" class="mb-1.5">
-        <span class="text-[11px] font-bold uppercase tracking-[0.12em] am-accent-text">
+        <span class="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)]">
           {{ badgeText }}
         </span>
       </div>
 
-      <h1 class="text-[33px] font-extrabold tracking-[-0.028em] text-[var(--text-primary)] leading-[1.14] truncate m-0">
+      <h1 class="dt-apple-title truncate" :title="title">
         {{ title }}
       </h1>
 
       <div v-if="subtitle || trackCount !== undefined" class="mt-2 flex items-center gap-2 text-[13.5px] font-medium text-[var(--text-secondary)]">
-        <span v-if="subtitle" class="am-accent-text font-semibold">{{ subtitle }}</span>
+        <span v-if="subtitle" class="am-accent-text font-medium truncate" :title="subtitle">{{ subtitle }}</span>
         <span v-if="subtitle && trackCount !== undefined" class="opacity-50">·</span>
-        <span v-if="trackCount !== undefined" class="tabular-nums">{{ t('common.totalSongs', { count: trackCount }) }}</span>
+        <span v-if="trackCount !== undefined" class="tabular-nums shrink-0">{{ t('common.totalSongs', { count: trackCount }) }}</span>
       </div>
 
       <p
@@ -106,7 +106,7 @@ const emit = defineEmits<{
 
         <button
           type="button"
-          class="dt-spring-press h-9 px-4.5 rounded-[10px] border-0 bg-[var(--bg-subtle)] hover:bg-[var(--dt-hover-row)] text-[var(--text-primary)] text-[13px] font-semibold flex items-center gap-2 cursor-pointer transition-colors"
+          class="dt-spring-press h-9 px-4.5 rounded-[10px] border-0 bg-[var(--bg-subtle)] hover:bg-[var(--dt-selected-row)] am-accent-text text-[13px] font-semibold flex items-center gap-2 cursor-pointer transition-colors"
           @click="emit('shuffle-all')"
         >
           <Icon :icon="iconArrowsShuffle" class="w-4 h-4 am-accent-text" />
@@ -169,17 +169,30 @@ const emit = defineEmits<{
 </template>
 
 <style scoped>
-@container dtstage (max-width: 640px) {
+.dt-hero-art {
+  width: clamp(154px, 23cqi, 224px);
+}
+
+@container dtstage (max-width: 760px) {
   .dt-hero-wrap {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
+    gap: 20px;
+    align-items: center;
   }
 
   .dt-hero-art {
-    width: 148px;
-    height: 148px;
-    border-radius: 18px;
+    width: clamp(112px, 24cqi, 170px);
   }
+
+  .dt-apple-title { font-size: 25px; }
+}
+
+@container dtstage (max-width: 500px) {
+  .dt-hero-wrap {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .dt-hero-wrap > div { max-width: 100%; }
 }
 </style>

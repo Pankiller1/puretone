@@ -2,10 +2,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { compileTemplate, parse as parseSfc } from 'vue/compiler-sfc';
 import { describe, expect, it } from 'vitest';
-import { getSoloLyricState } from '@/utils/soloLyrics';
+import { createPinia } from 'pinia';
+import { createSSRApp, h } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import { getSoloLyricState, prepareSoloLyrics } from '@/utils/soloLyrics';
+import { createInkSpray, paintTheaterWash } from '@/utils/theaterInk';
+import { useSettingsStore } from '@/stores/settings';
+import DesktopTheaterLine from '@/desktop/components/DesktopTheaterLine.vue';
 import { getTheaterPigments, getTheaterPlacement } from '@/utils/theaterStage';
 import { sanitizeDesktopImmersiveMode } from '@/desktop/desktopState';
+import type { CoverPalette } from '@/types/music';
 import { zhCN, zhTW, enUS } from '@/i18n/messages';
+
+const palette: CoverPalette = {
+  accentLight: '#3456BE',
+  accentDark: '#6B96FF',
+  fluidColors: ['#111111', '#222222', '#333333', '#444444'],
+};
 
 const rootDir = path.resolve(__dirname, '..');
 const readText = (relPath: string) => fs.readFileSync(path.resolve(rootDir, relPath), 'utf8');
@@ -16,26 +29,31 @@ describe('Desktop macOS Ink & Rouge / 粉墨登场 Stage Mode', () => {
     const a2 = getTheaterPlacement('song-hash-1', 0, '第一句歌词');
     expect(a1).toEqual(a2);
 
-    const placements = [0, 1, 2, 3, 4].map((i) => getTheaterPlacement('song-hash-1', i, `第${i}句`));
+    const placements = Array.from({ length: 9 }, (_, i) => getTheaterPlacement('song-hash-1', i, `第${i}句`));
+    expect(new Set(placements.map(p => p.zone)).size).toBe(9);
     for (let i = 0; i < placements.length; i += 1) {
       const p = placements[i];
-      expect(p.xPct).toBeGreaterThanOrEqual(31);
-      expect(p.xPct).toBeLessThanOrEqual(69);
+      expect(p.xPct).toBeGreaterThanOrEqual(35);
+      expect(p.xPct).toBeLessThanOrEqual(65);
       expect(p.yPct).toBeGreaterThanOrEqual(26);
       expect(p.yPct).toBeLessThanOrEqual(64);
-      expect(Math.abs(p.rotationDeg)).toBeLessThanOrEqual(3.6);
-      if (i > 0) expect(p.zone).not.toBe(placements[i - 1].zone);
+      expect(Math.abs(p.rotationDeg)).toBeLessThanOrEqual(2.5);
+      const dx = Math.cos(p.throwDeg * Math.PI / 180);
+      if (p.xPct < 45) expect(dx).toBeGreaterThan(0);
+      if (p.xPct > 55) expect(dx).toBeLessThan(0);
+      if (i > 0) {
+        expect(p.zone).not.toBe(placements[i - 1].zone);
+        expect(p.rotationDeg * placements[i - 1].rotationDeg).toBeLessThan(0);
+      }
     }
   });
 
-  it('2. builds bright gouache pigments from palette accents with fallbacks', () => {
-    const colors = getTheaterPigments(
-      { accentLight: '#3456BE', accentDark: '#6B96FF', fluidColors: ['#111111', '#222222', '#333333', '#444444'] },
-      1,
-    );
-    expect(colors).toHaveLength(3);
-    for (const color of colors) expect(color).toMatch(/^#[0-9A-F]{6}$/i);
-    expect(colors).toContain('#6B96FF');
+  it('2. keeps the album pigments while changing the tint between lines', () => {
+    const colors = getTheaterPigments(palette, 1);
+    const next = getTheaterPigments(palette, 2);
+    expect(colors.slice(0, 2)).toEqual([palette.accentLight, palette.accentDark]);
+    expect(next.slice(0, 2)).toEqual(colors.slice(0, 2));
+    expect(next[2]).not.toBe(colors[2]);
 
     const fallback = getTheaterPigments(null, 0);
     expect(fallback).toHaveLength(3);
@@ -70,22 +88,87 @@ describe('Desktop macOS Ink & Rouge / 粉墨登场 Stage Mode', () => {
       expect(compiled.errors).toEqual([]);
     }
     expect(code).toContain("{ id: 'theater', label: t('desktop.stage.modeTheater') }");
-    expect(code).toContain('getTheaterPlacement');
-    expect(code).toContain('getTheaterPigments');
     expect(code).toContain('data-stage-theater-view');
-    expect(code).toContain('data-stage-theater-lyric');
-    expect(code).toContain('data-stage-theater-translation');
     expect(code).toContain('dt-theater-bg-veil');
-    expect(code).toContain('dt-theater-wash');
-    expect(code).toContain('dt-theater-blob');
-    expect(code).toContain('dt-theater-splatter');
-    expect(code).toContain('mix-blend-mode: screen');
-    expect(code).toContain("settings.showTranslation ? state.translation : ''");
-    expect(code).toContain('Kaiti SC');
-    expect(code).toContain('dtTheaterBloom');
-    expect(code).toContain('dtTheaterBleedIn');
+    expect(code).toContain('<DesktopTheaterLine');
     expect(code).toContain("v-if=\"desktop.immersiveMode === 'solo' || desktop.immersiveMode === 'theater'\"");
     expect(code).toContain('data-stage-theater-controls');
     expect(code).not.toContain('v-html');
+  });
+
+  it('5. reuses the prepared line between ticks and shortens overlapping cues', () => {
+    const timeline = prepareSoloLyrics([
+      { startMs: 1600, endMs: 1900, text: '第二句' },
+      { startMs: 1000, endMs: 3000, text: '第一句' },
+      { startMs: 1300, endMs: 1400, text: ' ' },
+    ]);
+    const first = getSoloLyricState(timeline, 1000);
+    expect(first?.durationMs).toBe(600);
+    expect(getSoloLyricState(timeline, 1300)).toBe(first);
+    expect(getSoloLyricState(timeline, 1600)?.text).toBe('第二句');
+    expect(getSoloLyricState(timeline, 1100)).toBe(first);
+    expect(getSoloLyricState(timeline, 7000)?.phase).toBe('hidden');
+  });
+
+  it('6. layers the ink throw behind the lyric and optional translation', async () => {
+    const render = async (translated: boolean) => {
+      const line = getSoloLyricState(
+        [{ startMs: 0, endMs: 500, text: '月落一池青', translation: 'Moonlight' }], 0,
+      )!;
+      const pinia = createPinia();
+      const app = createSSRApp(() => h(DesktopTheaterLine, { line, songKey: 'song', palette }));
+      app.use(pinia);
+      const settings = useSettingsStore(pinia);
+      settings.showTranslation = translated;
+      settings.desktopImmersiveMotion = translated;
+      settings.lyricFontFamily = translated ? 'system' : 'pingfang';
+      return renderToString(app);
+    };
+    const html = await render(true);
+    expect(html).toContain('data-stage-theater-lyric');
+    expect(html).toContain('dt-theater-wash');
+    expect(html).toContain('class="ink-throw"');
+    expect(html).toContain('class="ink-spray"');
+    expect(html.indexOf('ink-spray')).toBeLessThan(html.indexOf('dt-theater-text'));
+    expect(html).toContain('Kaiti SC');
+    expect(html).toContain('月落一池青');
+    expect(html).toContain('data-stage-theater-translation');
+    expect(html).toContain('Moonlight');
+    const still = await render(false);
+    expect(still).toContain('is-still');
+    expect(still).toContain('PingFang SC');
+    expect(still).not.toContain('Moonlight');
+  });
+
+  it('7. paints reproducible ink with a dense center and feathered edges', () => {
+    const paint = (seed: number) => {
+      const width = 128, height = 64;
+      const data = new Uint8ClampedArray(width * height * 4);
+      const ctx = {
+        canvas: { width, height },
+        createImageData: () => ({ data }),
+        putImageData() {},
+      } as unknown as CanvasRenderingContext2D;
+      paintTheaterWash(ctx, seed, getTheaterPigments(palette));
+      return data.filter((_, i) => i % 4 === 3);
+    };
+    const alpha = paint(42);
+    expect(alpha).toEqual(paint(42));
+    expect(alpha).not.toEqual(paint(43));
+    expect(alpha.slice(0, 128).some(Boolean)).toBe(false);
+    expect(alpha[128 * 32 + 64]).toBeGreaterThan(220);
+    expect(alpha.slice(-128).some(Boolean)).toBe(false);
+  });
+
+  it('8. varies the spray by cue, including trailing specks that outrun the main strokes', () => {
+    const jets = createInkSpray(42);
+    expect(jets[0]).toEqual(createInkSpray(42)[0]);
+    expect(jets[0]).not.toEqual(createInkSpray(43)[0]);
+    expect(jets.some(jet => Math.cos(jet.angle) < 0)).toBe(true);
+    expect(jets.some(jet => Math.cos(jet.angle) > 0)).toBe(true);
+    const beads = jets.flatMap(jet => jet.droplets);
+    expect(beads.some(bead => bead.size < 4)).toBe(true);
+    expect(beads.some(bead => bead.size > 20)).toBe(true);
+    expect(jets.some(jet => jet.droplets.some(bead => bead.x > jet.length))).toBe(true);
   });
 });
