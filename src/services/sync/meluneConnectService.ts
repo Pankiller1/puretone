@@ -506,8 +506,14 @@ export const useConnectStore = defineStore('meluneConnect', () => {
   let hostPollTimer: ReturnType<typeof setInterval> | null = null;
   let remotePollTimer: ReturnType<typeof setInterval> | null = null;
 
+  let loadingDeviceId: Promise<string> | undefined;
   async function ensureLocalDeviceId(): Promise<string> {
     if (localClientDeviceId.value) return localClientDeviceId.value;
+    loadingDeviceId ??= loadDeviceId().finally(() => { loadingDeviceId = undefined; });
+    return loadingDeviceId;
+  }
+
+  async function loadDeviceId(): Promise<string> {
     const saved = await echoSystem.kvGetJson<string>(LOCAL_DEVICE_ID_KEY, '');
     if (saved) {
       localClientDeviceId.value = saved;
@@ -515,8 +521,8 @@ export const useConnectStore = defineStore('meluneConnect', () => {
     }
     const prefix = isDesktopRuntime() ? 'pc' : 'mobile';
     const generated = `${prefix}-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
-    localClientDeviceId.value = generated;
     await echoSystem.kvSetJson(LOCAL_DEVICE_ID_KEY, generated);
+    localClientDeviceId.value = generated;
     return generated;
   }
 

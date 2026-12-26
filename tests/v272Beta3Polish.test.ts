@@ -3,8 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'vue/compiler-sfc';
 import { zhCN, zhTW, enUS } from '@/i18n/messages';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
-import { extractVersionChangelog } from '@/utils/changelogParser';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
+import { extractVersionChangelog } from './changelogParser';
 
 const read = (relPath: string) => fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
 const exists = (relPath: string) => fs.existsSync(path.resolve(process.cwd(), relPath));
@@ -97,7 +97,7 @@ describe('MELUNE v2.7.2-beta.3 UX Refinement, Audio Split & /fm Page', () => {
     expect(router).toContain('PersonalFmView.vue');
   });
 
-  it('aligns v2.7.2-beta.3 (versionCode 48) across package.json, build.gradle, updateService & CHANGELOG.md', () => {
+  it('aligns v2.7.2-beta.3 (versionCode 48) across package.json, build.gradle, appVersion & CHANGELOG.md', () => {
     const pkg = JSON.parse(read('package.json')) as { version: string };
     expect(pkg.version).toBe('2.8.5');
     expect(FALLBACK_APP_VERSION).toBe('2.8.5');

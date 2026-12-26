@@ -29,20 +29,19 @@ import { usePlaylistsStore } from '@/stores/playlists';
 import { usePluginsStore } from '@/stores/plugins';
 import { useSettingsStore, type AccentThemeMode, type LyricFontSize, type TransitionModeId } from '@/stores/settings';
 import { useUiStore } from '@/stores/ui';
-import { checkForAppUpdate, FALLBACK_APP_VERSION, getCurrentAppVersion } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION, getCurrentAppVersion } from '@/utils/appVersion';
 import { useConnectStore } from '@/services/sync/meluneConnectService';
 import { loadFullPlaylistWithSnapshot } from '@/services/playback/fullTrackLoader';
 import { useProgressiveRenderLimit } from '@/composables/useProgressiveRenderLimit';
 import { echoSystem } from '@/native/echoSystem';
 import type { UiFormFactorOverride } from '@/platform/runtime';
 import PureToneMark from '@/components/PureToneMark.vue';
-import MeluneBrandAboutCard from '@/components/MeluneBrandAboutCard.vue';
 import { useSpatialNav } from './useSpatialNav';
 import TvNowPlayingStage from './TvNowPlayingStage.vue';
 import './tv-stage.css';
 
 type TvSectionId = 'home' | 'fm' | 'library' | 'cloud' | 'search' | 'settings';
-type TvSettingsTabId = 'audio' | 'lyrics' | 'timer' | 'about';
+type TvSettingsTabId = 'audio' | 'lyrics' | 'timer';
 type TvModalId = '' | 'login' | 'remote';
 
 const accounts = useAccountsStore();
@@ -93,7 +92,6 @@ const tvRemoteConnected = computed(() => Boolean(connect.hasLivePeers || connect
 const tvConnectedPeerCount = computed(() => Number(connect.hostInfo?.connectedClients?.length || 0));
 const tvClockText = ref('');
 const tvVersionLabel = ref(`v${FALLBACK_APP_VERSION}`);
-const tvCheckingUpdate = ref(false);
 let navFocusSwitchTimer: ReturnType<typeof setTimeout> | null = null;
 let settingsTabFocusTimer: ReturnType<typeof setTimeout> | null = null;
 const tvBatteryIgnored = ref(true);
@@ -121,35 +119,6 @@ async function refreshTvBatteryStatus() {
 async function openTvBatteryKeepAlive() {
   await echoSystem.openBatteryOptimizationSettings();
   setTimeout(() => void refreshTvBatteryStatus(), 1200);
-}
-
-async function checkTvUpdateNow() {
-  if (tvCheckingUpdate.value) return;
-  tvCheckingUpdate.value = true;
-  try {
-    const curVer = await getCurrentAppVersion();
-    const res = await checkForAppUpdate({
-      silent: false,
-      currentVersion: curVer,
-      mirrorMode: settings.updateMirrorMode,
-      customMirror: settings.customUpdateMirror,
-      channel: settings.updateChannel,
-    });
-    if (res?.hasUpdate) {
-      ui.availableUpdateVersion = res.latestVersion;
-      ui.updateReleaseInfo = res;
-    } else {
-      ui.showToast(
-        settings.updateChannel === 'beta'
-          ? `当前已是最新测试版（v${curVer}）`
-          : `当前已是最新正式版（v${curVer}）`,
-      );
-    }
-  } catch (e) {
-    ui.showToast(`检查更新失败：${(e as Error)?.message || '请检查电视网络连接'}`, 3200);
-  } finally {
-    tvCheckingUpdate.value = false;
-  }
 }
 
 const rootRef = ref<HTMLElement | null>(null);
@@ -301,7 +270,6 @@ const tvSettingsTabs: Array<{ id: TvSettingsTabId; label: string }> = [
   { id: 'audio', label: '音频与音效' },
   { id: 'lyrics', label: '歌词与大屏' },
   { id: 'timer', label: '睡眠与形态' },
-  { id: 'about', label: '更新与关于' },
 ];
 
 const tvTransitionChoices: Array<{ id: TransitionModeId; label: string }> = [
@@ -454,7 +422,7 @@ function onTopNavTabConfirm(sectionId: TvSectionId) {
 const { focusFirstInScope } = useSpatialNav({
   rootRef,
   isOverlayOpen: () => ktvOpen.value || activeModal.value !== '',
-  isBlockedByGlobalModal: () => ui.complianceModalOpen || Boolean(ui.updateReleaseInfo),
+  isBlockedByGlobalModal: () => ui.complianceModalOpen,
   onFocusChange: (el) => {
     if (!el || activeModal.value || ktvOpen.value) return;
     const navId = el.getAttribute('data-tv-nav') as TvSectionId | null;
@@ -463,7 +431,7 @@ const { focusFirstInScope } = useSpatialNav({
       return;
     }
     const settingsTabId = el.getAttribute('data-tv-settings-tab') as TvSettingsTabId | null;
-    if (settingsTabId && (settingsTabId === 'audio' || settingsTabId === 'lyrics' || settingsTabId === 'timer' || settingsTabId === 'about')) {
+    if (settingsTabId && (settingsTabId === 'audio' || settingsTabId === 'lyrics' || settingsTabId === 'timer')) {
       scheduleSettingsTabFocusSwitch(settingsTabId);
     }
   },
@@ -1606,7 +1574,7 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <!-- SETTINGS: Complete Dual-Pane Apple TV Settings + Official Brand & Author Card -->
+      <!-- SETTINGS: Complete Dual-Pane Apple TV Settings -->
       <div v-else-if="activeSection === 'settings'" key="settings" data-tv-settings-page>
         <h2 class="tv-shelf-header">电视偏好设置</h2>
         <div class="tv-settings-layout">
@@ -1828,48 +1796,6 @@ onUnmounted(() => {
                   </button>
                 </div>
               </div>
-            </div>
-
-            <!-- Tab 4: Updates & Official Brand / Author -->
-            <div v-else class="tv-settings-stack">
-              <div class="tv-settings-card" data-tv-update-setting>
-                <div class="tv-settings-label">应用更新通道与检查</div>
-                <div class="flex flex-wrap gap-2.5">
-                  <button
-                    type="button"
-                    class="tv-btn-glass tv-focusable"
-                    :class="{ '!bg-white !text-[#090a0f]': settings.updateChannel === 'stable' }"
-                    data-tv-focusable
-                    data-tv-update-channel="stable"
-                    @click="settings.updateChannel = 'stable'; ui.showToast('已切换为稳定版更新通道')"
-                  >
-                    稳定版通道
-                  </button>
-                  <button
-                    type="button"
-                    class="tv-btn-glass tv-focusable"
-                    :class="{ '!bg-white !text-[#090a0f]': settings.updateChannel === 'beta' }"
-                    data-tv-focusable
-                    data-tv-update-channel="beta"
-                    @click="settings.updateChannel = 'beta'; ui.showToast('已切换为抢先测试版通道')"
-                  >
-                    抢先测试版通道
-                  </button>
-                  <button
-                    type="button"
-                    class="tv-btn-white tv-focusable"
-                    data-tv-focusable
-                    data-tv-check-update-btn
-                    :disabled="tvCheckingUpdate"
-                    @click="checkTvUpdateNow"
-                  >
-                    <Icon :icon="iconRefresh" class="w-4 h-4" :class="{ 'animate-spin': tvCheckingUpdate }" />
-                    <span>{{ tvCheckingUpdate ? '检查中…' : '立即检查更新' }}</span>
-                  </button>
-                </div>
-              </div>
-
-              <MeluneBrandAboutCard variant="tv" />
             </div>
           </div>
         </div>

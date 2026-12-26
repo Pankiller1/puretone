@@ -35,6 +35,7 @@ import DesktopSpectrumVisualizer from './components/DesktopSpectrumVisualizer.vu
 import DesktopCoverRailStage from './DesktopCoverRailStage.vue';
 import { isMacDesktopRuntime } from '@/platform/runtime';
 import { getSoloLyricState, prepareSoloLyrics } from '@/utils/soloLyrics';
+import { advanceMonotonicLyricTime } from '@/utils/lyricClock';
 import DesktopTheaterLine from './components/DesktopTheaterLine.vue';
 import { useDesktopStore, type DesktopImmersiveMode } from './desktopState';
 
@@ -57,6 +58,25 @@ const stageAudioFxOpen = ref(false);
 const stageLyricAppearanceOpen = ref(false);
 const stageModeMenuOpen = ref(false);
 const vinylLyricsOpen = ref(false);
+const motionPreference = typeof window === 'undefined' ? null : window.matchMedia?.('(prefers-reduced-motion: reduce)');
+const reducePoemMotion = ref(Boolean(motionPreference?.matches));
+const poemMotion = computed(() => settings.desktopImmersiveMotion && !reducePoemMotion.value);
+const poemHasLyrics = computed(() => player.lyrics.lines.some((line) => line.text.trim()));
+const poemArtFailed = ref(false);
+const poemCoverUrl = computed(() => poemArtFailed.value ? '' : displayedCoverUrl.value);
+watch(displayedCoverUrl, () => { poemArtFailed.value = false; });
+
+function onPoemCoverError(event: Event) {
+  // An outgoing image can still fire an error during the crossfade.
+  const url = (event.currentTarget as HTMLImageElement).getAttribute('src');
+  if (url && url === displayedCoverUrl.value) poemArtFailed.value = true;
+}
+
+function onMotionPreference() {
+  reducePoemMotion.value = Boolean(motionPreference?.matches);
+}
+motionPreference?.addEventListener('change', onMotionPreference);
+onUnmounted(() => motionPreference?.removeEventListener('change', onMotionPreference));
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
 // 60fps interpolated timeline + full pointer drag scrubbing
@@ -68,6 +88,7 @@ const smoothTimeMs = ref(player.currentTimeMs);
 let rafId: number | null = null;
 let postSeekLockUntil = 0;
 let postSeekTargetMs = 0;
+let theaterResume: { at: number; positionMs: number } | null = null;
 
 function clearIdleTimer() {
   if (idleTimer !== null) {
@@ -93,17 +114,27 @@ const durationMs = computed(() => Math.max(0, player.durationMs || (player.curre
 function syncClockNow() {
   const now = performance.now();
   const maxMs = durationMs.value;
-  if (now < postSeekLockUntil) {
+  // The player anchors its interpolated clock at the seek target immediately.
+  // Freezing that clock also freezes per-character fades while the audio moves on.
+  const theater = desktop.immersiveMode === 'theater';
+  if (!theater && now < postSeekLockUntil) {
     smoothTimeMs.value = maxMs > 0 ? Math.min(maxMs, postSeekTargetMs) : postSeekTargetMs;
     return;
   }
-  const interp = player.getInterpolatedTimeMs();
+  let raw = player.getInterpolatedTimeMs();
+  // Until the first fresh sample, the interpolator may include time spent paused.
+  if (theater && theaterResume) {
+    raw = Math.min(raw, theaterResume.positionMs + (now - theaterResume.at) * player.playbackSpeed);
+  }
+  const interp = theater
+    ? advanceMonotonicLyricTime(smoothTimeMs.value, raw, player.isPlaying && !player.isBuffering)
+    : raw;
   smoothTimeMs.value = maxMs > 0 ? Math.max(0, Math.min(maxMs, interp)) : Math.max(0, interp);
 }
 
 function tickClock() {
   rafId = null;
-  if (!scrubbing.value) {
+  if (!scrubbing.value || desktop.immersiveMode === 'theater') {
     syncClockNow();
   }
   if (desktop.immersiveOpen && player.isPlaying && !player.isBuffering) {
@@ -125,10 +156,16 @@ function stopClockLoop() {
 
 watch(
   () => [desktop.immersiveOpen, player.isPlaying, player.isBuffering] as const,
-  ([open, playing, buffering]) => {
+  ([open, playing, buffering], previous) => {
+    theaterResume = null;
     if (open) {
       wakeHud();
-      syncClockNow();
+      const continuingTheater = desktop.immersiveMode === 'theater' && previous?.[0];
+      if (continuingTheater && playing && !buffering) {
+        theaterResume = { at: performance.now(), positionMs: smoothTimeMs.value };
+      }
+      // Keep the current fade on pause instead of reverting to the last native tick.
+      if (!continuingTheater || (playing && !buffering)) syncClockNow();
       if (playing && !buffering) {
         startClockLoop();
       } else {
@@ -148,6 +185,7 @@ watch(
 watch(
   () => player.currentTimeMs,
   () => {
+    theaterResume = null;
     if (desktop.immersiveOpen && !scrubbing.value) {
       syncClockNow();
     }
@@ -293,9 +331,8 @@ function cancelStageAnimations() {
 }
 
 const soloTimeline = computed(() => prepareSoloLyrics(player.lyrics?.lines || []));
-const soloLyric = computed(() =>
-  getSoloLyricState(soloTimeline.value, smoothTimeMs.value + currentLyricOffsetMs.value),
-);
+const soloPositionMs = computed(() => smoothTimeMs.value + currentLyricOffsetMs.value);
+const soloLyric = computed(() => getSoloLyricState(soloTimeline.value, soloPositionMs.value));
 
 const stagePaletteVars = computed(() => {
   const pal = player.palette;
@@ -585,7 +622,8 @@ function seekStage(ms: number) {
   if (durationMs.value <= 0) return;
   const targetMs = Math.max(0, Math.min(durationMs.value, ms));
   postSeekTargetMs = targetMs;
-  postSeekLockUntil = performance.now() + 360;
+  theaterResume = null;
+  postSeekLockUntil = desktop.immersiveMode === 'theater' ? 0 : performance.now() + 360;
   smoothTimeMs.value = targetMs;
   void player.seek(targetMs);
   wakeHud();
@@ -612,8 +650,26 @@ function onScrubCancel() {
         stageModeMenuOpen = false;
       "
     >
+      <div
+        v-if="desktop.immersiveMode === 'centered'"
+        class="dt-poem-backdrop"
+        aria-hidden="true"
+        data-poem-background
+      >
+        <Transition name="dt-poem-dissolve" :css="poemMotion">
+          <img
+            v-if="poemCoverUrl"
+            :key="poemCoverUrl"
+            :src="poemCoverUrl"
+            alt=""
+            draggable="false"
+            @error="onPoemCoverError"
+          />
+          <div v-else class="dt-poem-wash" />
+        </Transition>
+      </div>
       <FluidCoverBackground
-        v-if="desktop.immersiveMode !== 'vinyl'"
+        v-else-if="desktop.immersiveMode !== 'vinyl'"
         :class="{ 'dt-gallery-background': desktop.immersiveMode === 'covers' }"
         :colors="player.palette.fluidColors"
         :palette="player.palette"
@@ -637,7 +693,7 @@ function onScrubCancel() {
         :class="[
           hudVisible ? 'opacity-100' : 'opacity-0 pointer-events-none',
           needsMacTrafficInset ? 'pl-[96px]' : 'pl-7',
-          { 'dt-compact-hud': ['covers', 'studio', 'vinyl'].includes(desktop.immersiveMode) },
+          { 'dt-compact-hud': ['covers', 'studio', 'vinyl', 'centered'].includes(desktop.immersiveMode) },
         ]"
         data-stage-hud
         data-tauri-drag-region
@@ -1152,47 +1208,52 @@ function onScrubCancel() {
           </div>
         </div>
 
-        <!-- Mode 3: Centered Pure Lyrics (Apple Music / Poetry Stage) -->
+        <!-- Soft Glow keeps the original centered preference key. -->
         <div
           v-else-if="desktop.immersiveMode === 'centered'"
-          class="w-full max-w-[940px] h-full px-8 pb-6 flex flex-col"
+          class="dt-poem"
+          :class="{ 'is-idle': !hudVisible && !scrubbing, 'is-still': !poemMotion }"
+          data-stage-poem
         >
-          <div class="flex items-center justify-center gap-4 mb-3 shrink-0">
-            <div
-              ref="stageCoverSlotRef"
-              class="w-[64px] h-[64px] rounded-[16px] overflow-hidden border border-white/22 shrink-0 shadow-lg"
-              :style="{
-                boxShadow: '0 12px 30px rgba(0,0,0,0.44), 0 0 26px color-mix(in srgb, var(--stage-accent) 40%, transparent)',
-              }"
-            >
-              <img v-if="displayedCoverUrl" :src="displayedCoverUrl" alt="" class="w-full h-full object-cover" />
-              <div v-else class="w-full h-full flex items-center justify-center text-white/40 bg-white/10">
-                <Icon :icon="iconMusic" class="w-6 h-6" />
-              </div>
+          <div
+            v-if="player.currentSong && !player.lyricsLoading"
+            class="dt-poem-info"
+            :class="{ 'is-instrumental': !poemHasLyrics }"
+          >
+            <div ref="stageCoverSlotRef" class="dt-poem-art">
+              <img
+                v-if="poemCoverUrl"
+                :key="poemCoverUrl"
+                :src="poemCoverUrl"
+                alt=""
+                draggable="false"
+                @error="onPoemCoverError"
+              />
+              <Icon v-else :icon="iconMusic" class="w-1/2 h-1/2 text-white/60" />
             </div>
-            <div ref="stageMetaSlotRef" class="text-left min-w-0 max-w-[460px]">
-              <div class="text-[20px] font-bold tracking-tight truncate">{{ player.currentSong?.title }}</div>
-              <div class="text-[13.5px] text-white/68 mt-0.5 truncate font-medium">{{ player.currentSong?.artist }}</div>
+            <div ref="stageMetaSlotRef" class="dt-poem-meta">
+              <h2 class="truncate" :title="player.currentSong.title">{{ player.currentSong.title }}</h2>
+              <span v-if="player.currentSong.artist" class="truncate">{{ player.currentSong.artist }}</span>
             </div>
           </div>
 
-          <div v-if="settings.desktopSpectrumEnabled" class="flex justify-center mb-2 shrink-0">
-            <DesktopSpectrumVisualizer variant="stage" :bar-count="16" />
-          </div>
-
-          <div ref="stageLyricsColRef" class="flex-1 min-h-0">
+          <div v-if="player.lyricsLoading || poemHasLyrics" ref="stageLyricsColRef" class="dt-poem-lines">
             <KrcLyricsView
               v-if="stageContentReady"
               :active="desktop.immersiveOpen && desktop.immersiveMode === 'centered'"
-              :centered="true"
+              centered
+              poem
+              :hide-hover="!hudVisible"
+              :motion="poemMotion"
               theme="dark"
+              @user-scroll="wakeHud"
+              @tap-blank="wakeHud"
             />
           </div>
 
-          <!-- Centered Stage Floating Glass Transport Capsule -->
           <div
-            class="mt-3 mx-auto w-full max-w-[540px] px-5 py-2.5 rounded-full border border-white/16 bg-white/10 backdrop-blur-2xl flex items-center gap-4 shrink-0 transition-opacity duration-500"
-            :class="hudVisible ? 'opacity-100' : 'opacity-45 hover:opacity-100'"
+            class="dt-poem-controls rounded-full flex items-center gap-4"
+            @focusin="wakeHud"
           >
             <div class="flex items-center gap-2 shrink-0">
               <button
@@ -1225,6 +1286,15 @@ function onScrubCancel() {
             <div
               ref="stageScrubberRef"
               class="group relative flex-1 h-4 flex items-center cursor-pointer touch-none"
+              role="slider"
+              tabindex="0"
+              :aria-label="t('desktop.stage.trackProgress')"
+              :aria-valuemin="0"
+              :aria-valuemax="durationMs"
+              :aria-valuenow="displayedCurrentMs"
+              :aria-valuetext="formatTime(displayedCurrentMs)"
+              @keydown.left.stop.prevent="seekStage(displayedCurrentMs - 5000)"
+              @keydown.right.stop.prevent="seekStage(displayedCurrentMs + 5000)"
               @pointerdown="onScrubDown"
               @pointermove="onScrubMove"
               @pointerup="onScrubUp"
@@ -1301,6 +1371,7 @@ function onScrubCancel() {
               v-if="soloLyric"
               :key="`${currentTrackOffsetKey}:${soloLyric.key}`"
               :line="soloLyric"
+              :position-ms="soloPositionMs"
               :song-key="currentTrackOffsetKey"
               :palette="player.palette"
             />
@@ -1739,6 +1810,122 @@ function onScrubCancel() {
 .dt-vinyl.is-still * { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .dt-studio-cover, .dt-studio-aura, .dt-vinyl * { transition: none; }
+}
+
+.dt-poem-backdrop {
+  --poem-blur: clamp(20px, 3.4vmin, 58px);
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  pointer-events: none;
+  background: #10111a;
+}
+
+/* Extend the artwork beyond the viewport so the blur never exposes its edges. */
+.dt-poem-backdrop img {
+  position: absolute;
+  inset: calc(-2 * var(--poem-blur));
+  width: calc(100% + 4 * var(--poem-blur));
+  height: calc(100% + 4 * var(--poem-blur));
+  max-width: none;
+  object-fit: cover;
+  filter: blur(var(--poem-blur));
+}
+
+.dt-poem-wash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 12% 14%, var(--stage-fluid-1), transparent 78%),
+    linear-gradient(145deg, var(--stage-fluid-2), var(--stage-fluid-3));
+}
+
+/* Fade the outgoing cover over the decoded replacement. */
+.dt-poem-dissolve-leave-active { z-index: 1; transition: opacity .9s ease-in-out; }
+.dt-poem-dissolve-leave-to { opacity: 0; }
+
+.dt-poem-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: radial-gradient(ellipse 56% 82% at center, #08081161, #08081130 56%, transparent),
+    linear-gradient(#080912b5, #08091263 34% 66%, #080912ae);
+}
+
+/* Keep the type centred on the window, independently of both fading toolbars. */
+.dt-poem {
+  position: absolute;
+  inset: -64px 0 0;
+  container: poem / size;
+  display: grid;
+  place-items: center;
+}
+
+.dt-poem-info, .dt-poem-lines, .dt-poem-controls { grid-area: 1 / 1; }
+
+.dt-poem-info {
+  align-self: start;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 72%;
+  margin-top: max(66px, 9.5cqh);
+  transition: opacity .4s;
+}
+
+.dt-poem-art {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  width: 38px;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  box-shadow: 0 3px 11px #0003;
+  background: #fff1;
+}
+
+.dt-poem-art img { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.dt-poem-meta { min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+.dt-poem-meta h2 { font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+.dt-poem-meta span { font-size: 14px; max-width: 44%; color: #ffffffa6; }
+.dt-poem-info.is-instrumental { align-self: center; flex-direction: column; gap: 3.5cqh; margin-top: 0; }
+.dt-poem-info.is-instrumental .dt-poem-art { width: min(42cqh, 34cqw, 420px); border-radius: 6%; box-shadow: 0 18px 44px #0004; }
+.dt-poem-info.is-instrumental .dt-poem-meta { display: block; text-align: center; max-width: 100%; }
+.dt-poem-info.is-instrumental h2 { font-size: clamp(20px, 3.8cqh, 36px); }
+.dt-poem-info.is-instrumental span { display: block; max-width: 100%; font-size: clamp(15px, 2.4cqh, 21px); }
+
+.dt-poem-lines {
+  width: min(88%, 1120px);
+  height: calc(100% - max(212px, 29cqh));
+  min-height: 0;
+}
+
+.dt-poem-controls {
+  align-self: end;
+  margin-bottom: clamp(18px, 4.6cqh, 56px);
+  width: min(82%, 516px);
+  padding: 8px 20px 8px 12px;
+  background: #16161d63;
+  border: 1px solid #ffffff26;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 5px 18px #0001;
+  transition: opacity .4s;
+}
+
+.dt-poem.is-idle .dt-poem-info:not(.is-instrumental),
+.dt-poem.is-idle .dt-poem-controls:not(:has(:focus-visible)) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dt-poem.is-still .dt-poem-controls, .dt-poem.is-still .dt-poem-info { transition: none; }
+
+@container poem (max-height: 570px) {
+  .dt-poem-info:not(.is-instrumental) .dt-poem-art { width: 30px; }
+  .dt-poem-lines { height: calc(100% - 192px); }
+  .dt-poem-controls { margin-bottom: 14px; padding-block: 5px; }
 }
 
 /* ---------- Solo Monologue stage mode ---------- */

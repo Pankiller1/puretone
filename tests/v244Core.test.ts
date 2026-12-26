@@ -13,7 +13,7 @@ import {
   unwrapWhereSelectors,
 } from '../scripts/legacyWebViewCssPlugin';
 import { useUiStore } from '@/stores/ui';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 
 describe('v2.4.4 Shared-Element Hero Morph & Bottom Batch Dock', () => {
   it('computes exact cover -> mini-thumb FLIP transform and inverse-scaled radius', () => {

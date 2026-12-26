@@ -23,7 +23,12 @@ const SNAPSHOT_PREFIXES: [&str; 4] = [
     "playlist.covers.",
 ];
 
-const SENSITIVE_KEYS: [&str; 3] = ["accounts.v1", "link.peers.v1", "sync.webdav.v1"];
+const SENSITIVE_KEYS: [&str; 4] = [
+    "accounts.v1",
+    "link.peers.v1",
+    "sync.webdav.v1",
+    "replay.lan.credential.v1",
+];
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

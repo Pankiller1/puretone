@@ -7,6 +7,8 @@ import { createSSRApp, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { getSoloLyricState, prepareSoloLyrics } from '@/utils/soloLyrics';
 import { createInkSpray, paintTheaterWash } from '@/utils/theaterInk';
+import { prepareTheaterGlyphs, theaterGlyphOpacity } from '@/utils/theaterLyrics';
+import { parseKrcText, parseNeteaseYrcText } from '@/services/playback/krcParser';
 import { useSettingsStore } from '@/stores/settings';
 import DesktopTheaterLine from '@/desktop/components/DesktopTheaterLine.vue';
 import { getTheaterPigments, getTheaterPlacement } from '@/utils/theaterStage';
@@ -111,12 +113,12 @@ describe('Desktop macOS Ink & Rouge / 粉墨登场 Stage Mode', () => {
   });
 
   it('6. layers the ink throw behind the lyric and optional translation', async () => {
-    const render = async (translated: boolean) => {
+    const render = async (translated: boolean, positionMs = 100) => {
       const line = getSoloLyricState(
         [{ startMs: 0, endMs: 500, text: '月落一池青', translation: 'Moonlight' }], 0,
       )!;
       const pinia = createPinia();
-      const app = createSSRApp(() => h(DesktopTheaterLine, { line, songKey: 'song', palette }));
+      const app = createSSRApp(() => h(DesktopTheaterLine, { line, songKey: 'song', palette, positionMs }));
       app.use(pinia);
       const settings = useSettingsStore(pinia);
       settings.showTranslation = translated;
@@ -131,13 +133,84 @@ describe('Desktop macOS Ink & Rouge / 粉墨登场 Stage Mode', () => {
     expect(html).toContain('class="ink-spray"');
     expect(html.indexOf('ink-spray')).toBeLessThan(html.indexOf('dt-theater-text'));
     expect(html).toContain('Kaiti SC');
+    expect(html).toContain('data-stage-theater-glyphs');
+    expect(html).toMatch(/style="opacity:1;"[^>]*>月<\/span>/);
+    expect(html).toMatch(/style="opacity:0.5;"[^>]*>落<\/span>/);
+    expect(html).toMatch(/style="opacity:0;"[^>]*>一<\/span>/);
+    expect(html).not.toContain('mask-image');
+    expect(await render(true, 480)).toMatch(/style="opacity:1;"[^>]*>青<\/span>/);
     expect(html).toContain('月落一池青');
     expect(html).toContain('data-stage-theater-translation');
     expect(html).toContain('Moonlight');
     const still = await render(false);
     expect(still).toContain('is-still');
+    expect(still).not.toContain('data-stage-theater-glyphs');
+    expect(still).toContain('月落一池青');
     expect(still).toContain('PingFang SC');
     expect(still).not.toContain('Moonlight');
+  });
+
+  it('uses absolute KRC and YRC cue times and subdivides words without charging for spaces', () => {
+    for (const lyrics of [
+      parseKrcText('[1000,3000]<150,800,0>月 光<1800,500,0>落'),
+      parseNeteaseYrcText('[1000,3000](1150,800,0)月 光(2800,500,0)落'),
+    ]) {
+      const line = getSoloLyricState(lyrics.lines, 1500)!;
+      const plan = prepareTheaterGlyphs(line).filter(cue => cue.text.trim());
+      expect(plan.map(cue => cue.startMs)).toEqual([1150, 1550, 2800]);
+      expect(theaterGlyphOpacity(plan[1], 1470)).toBe(0);
+      expect(theaterGlyphOpacity(plan[1], 1550)).toBe(0.5);
+      expect(theaterGlyphOpacity(plan[1], 1630)).toBe(1);
+      expect(theaterGlyphOpacity(plan[2], 2700)).toBe(0);
+    }
+  });
+
+  it('budgets untimed lines, preserves graphemes and handles a final open-ended lyric', () => {
+    for (const endMs of [0, 1250]) {
+      const line = getSoloLyricState([{ startMs: 1000, endMs, text: '春é👩‍🎨' }], 1000)!;
+      const plan = prepareTheaterGlyphs(line);
+      expect(plan.map(cue => cue.text)).toEqual(['春', 'é', '👩‍🎨']);
+      expect(plan[2].startMs).toBeGreaterThan(plan[1].startMs);
+      expect(theaterGlyphOpacity(plan[2], endMs || 3000)).toBe(1);
+      const wrongWords = [{ text: '春', startMs: 1230, durationMs: 20 }];
+      expect(prepareTheaterGlyphs({ ...line, words: wrongWords })).toEqual(plan);
+    }
+  });
+
+  it('keeps overlapping words aligned to their own start times', () => {
+    const lyrics = parseKrcText('[1000,3000]<0,900,0>夜<500,1000,0>色\n[1900,1000]<0,500,0>深');
+    const plan = prepareTheaterGlyphs(getSoloLyricState(lyrics.lines, 1200)!);
+    expect(theaterGlyphOpacity(plan[0], 1500)).toBe(1);
+    expect(theaterGlyphOpacity(plan[1], 1500)).toBe(0.5);
+    expect(theaterGlyphOpacity(plan[1], 1900)).toBe(1);
+  });
+
+  it('holds long notes at full opacity, preserves rests and shortens fades for fast words', () => {
+    const lyrics = parseKrcText('[1000,4000]<0,2200,0>星<2800,60,0>光');
+    const [first, last] = prepareTheaterGlyphs(getSoloLyricState(lyrics.lines, 1000)!);
+    expect(theaterGlyphOpacity(first, 920)).toBe(0);
+    expect(theaterGlyphOpacity(first, 1000)).toBe(0.5);
+    expect(theaterGlyphOpacity(first, 1080)).toBe(1);
+    expect(theaterGlyphOpacity(first, 3700)).toBe(1);
+    expect(theaterGlyphOpacity(last, 3770)).toBe(0);
+    expect(theaterGlyphOpacity(last, 3800)).toBe(0.5);
+    expect(theaterGlyphOpacity(last, 3830)).toBe(1);
+  });
+
+  it('restores the same fade after a seek or lyric offset change', () => {
+    const source = prepareSoloLyrics([{ startMs: 1000, endMs: 3000, text: '月光' }]);
+    const opacityAt = (position: number, offset = 0) => {
+      const time = position + offset;
+      const line = getSoloLyricState(source, time);
+      return line && prepareTheaterGlyphs(line).map(glyph => theaterGlyphOpacity(glyph, time));
+    };
+    expect(opacityAt(919)).toBeNull();
+    expect(opacityAt(920)).toEqual([0, 0]);
+    expect(opacityAt(1460)).toEqual([1, 0.15625]);
+    expect(opacityAt(1540)).toEqual([1, 0.84375]);
+    expect(opacityAt(2200)).toEqual([1, 1]);
+    expect(opacityAt(1460)).toEqual([1, 0.15625]);
+    expect(opacityAt(1260, 200)).toEqual([1, 0.15625]);
   });
 
   it('7. paints reproducible ink with a dense center and feathered edges', () => {

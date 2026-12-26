@@ -28,7 +28,6 @@ const ui = useUiStore();
       <Icon :icon="iconUser" class="w-5 h-5" />
     </div>
     <!-- Subtle dot only when a newer app release is available -->
-    <span v-if="ui.availableUpdateVersion" class="avatar-dot" aria-hidden="true" />
   </button>
 </template>
 
@@ -44,16 +43,5 @@ const ui = useUiStore();
   box-shadow: var(--avatar-ring-shadow);
   flex-shrink: 0;
   cursor: pointer;
-}
-
-.avatar-dot {
-  position: absolute;
-  top: -1px;
-  right: -1px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background-color: var(--accent);
-  border: 2px solid var(--bg-canvas);
 }
 </style>

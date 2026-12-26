@@ -1,5 +1,6 @@
-import type { LyricLine } from '@/types/music';
+import type { LyricLine, LyricWord } from '@/types/music';
 
+export const SOLO_LYRIC_LEAD_MS = 80;
 export const SOLO_LYRIC_GAP_HOLD_MS = 2500;
 export const SOLO_LYRIC_GAP_FADE_MS = 1800;
 export const SOLO_LYRIC_DIM_OPACITY = 0.36;
@@ -12,6 +13,8 @@ export interface SoloLyricState {
   translation: string;
   key: string;
   lineIndex: number;
+  startMs: number;
+  words?: readonly LyricWord[];
   durationMs: number;
   opacity: number;
   phase: SoloLyricPhase;
@@ -31,6 +34,7 @@ export function prepareSoloLyrics(lines: readonly LyricLine[]) {
     .map((line) => ({
       startMs: Number(line?.startMs) || 0,
       endMs: Number(line?.endMs) || 0,
+      words: line?.words,
       text: String(line?.text || '').trim(),
       translation: String(line?.translation || '').trim(),
     }))
@@ -44,6 +48,8 @@ export function prepareSoloLyrics(lines: readonly LyricLine[]) {
       translation: line.translation,
       key: `${lineIndex}:${line.startMs}:${line.text}`,
       lineIndex,
+      startMs: line.startMs,
+      words: line.words,
       durationMs: endMs - line.startMs,
       sizeClass: getSoloSizeClass(line.text),
     };
@@ -63,7 +69,7 @@ export function prepareSoloLyrics(lines: readonly LyricLine[]) {
 export function getSoloLyricState(
   source: readonly LyricLine[] | ReturnType<typeof prepareSoloLyrics>,
   positionMs: number,
-  leadMs = 80,
+  leadMs = SOLO_LYRIC_LEAD_MS,
 ): SoloLyricState | null {
   const { timeline } = 'timeline' in source ? source : prepareSoloLyrics(source);
   const pos = (Number.isFinite(positionMs) ? positionMs : 0) + leadMs;

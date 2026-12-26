@@ -9,7 +9,7 @@ import {
   readPlaylistSnapshot,
   writePlaylistSnapshot,
 } from '@/services/playback/playlistSnapshotCache';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 import type { Song } from '@/types/music';
 
 function makeSong(overrides: Partial<Song> = {}): Song {

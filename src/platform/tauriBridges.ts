@@ -52,46 +52,6 @@ export interface DesktopSpatialApplyResult {
   wetMix: number;
 }
 
-export interface DesktopInstallModeInfo {
-  mode: 'installed' | 'portable' | 'dmg' | string;
-  exePath: string;
-  installDir: string;
-  canSelfInstall: boolean;
-  os?: string;
-  arch?: string;
-  nativeArch?: string;
-  isRosetta?: boolean;
-}
-
-export interface DesktopUpdateProgressEvent {
-  stage: 'downloading' | 'verifying' | 'ready' | 'error' | 'cancelled' | string;
-  version: string;
-  downloadedBytes: number;
-  totalBytes: number;
-  percent: number;
-  speedBytesPerSec: number;
-  activeMirrorLabel: string;
-  filePath?: string | null;
-  sha256?: string | null;
-  verified: boolean;
-  message?: string | null;
-}
-
-export interface DesktopUpdateDownloadResult {
-  ok: boolean;
-  filePath?: string | null;
-  sha256?: string | null;
-  verified: boolean;
-  mirrorLabel?: string | null;
-  error?: string | null;
-}
-
-export interface DesktopUpdateInstallResult {
-  launched: boolean;
-  mode: string;
-  message: string;
-}
-
 export interface ConnectClientPlaybackHint {
   title: string;
   artist: string;
@@ -578,29 +538,6 @@ export const tauriSystemBridge = {
   },
   getLaunchFlags(): Promise<AppLaunchFlags> {
     return tauriInvoke<AppLaunchFlags>('echo_sys_launch_flags');
-  },
-  getInstallMode(): Promise<DesktopInstallModeInfo> {
-    return tauriInvoke<DesktopInstallModeInfo>('echo_sys_get_install_mode');
-  },
-  downloadDesktopUpdate(options: {
-    version: string;
-    fileName: string;
-    expectedSha256?: string;
-    candidates: Array<{ url: string; label: string }>;
-  }): Promise<DesktopUpdateDownloadResult> {
-    return tauriInvoke<DesktopUpdateDownloadResult>('echo_sys_download_desktop_update', { options });
-  },
-  cancelDesktopUpdate(): Promise<boolean> {
-    return tauriInvoke<boolean>('echo_sys_cancel_desktop_update');
-  },
-  installDesktopUpdate(filePath?: string, silent = false): Promise<DesktopUpdateInstallResult> {
-    return tauriInvoke<DesktopUpdateInstallResult>('echo_sys_install_desktop_update', {
-      filePath: filePath || null,
-      silent,
-    });
-  },
-  onDesktopUpdateProgress(cb: (ev: DesktopUpdateProgressEvent) => void): Promise<() => void> {
-    return tauriListen<DesktopUpdateProgressEvent>('echo-system://desktop-update-progress', cb);
   },
   pickLocalAudioFolder(): Promise<PickedLocalFolderResult> {
     return tauriInvoke<PickedLocalFolderResult>('echo_sys_pick_audio_folder');

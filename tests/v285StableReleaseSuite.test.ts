@@ -7,7 +7,7 @@ import {
   parseFollowedArtistsPayload,
 } from '@/services/kugou/kugouEngine';
 import { validatePluginManifest } from '@/services/plugins/registryClient';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 
 const rootDir = path.resolve(__dirname, '..');
 const readText = (relPath: string) => fs.readFileSync(path.resolve(rootDir, relPath), 'utf8');

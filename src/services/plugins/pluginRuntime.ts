@@ -19,7 +19,7 @@ import {
   type PickedLocalFolderResult,
 } from '@/native/echoSystem';
 import { callKugouRoute, kugouApi } from '@/services/kugou/kugouEngine';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 import { isDesktopUiMode } from '@/platform/runtime';
 import { tauriSystemBridge } from '@/platform/tauriBridges';
 import { computeUtf8Sha256Hex } from './registryClient';

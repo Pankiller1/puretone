@@ -9,8 +9,8 @@ import {
 } from '@/composables/useDraggableSheet';
 import { computeUtf8Sha256Hex, validatePluginManifest } from '@/services/plugins/registryClient';
 import { pluginRuntime } from '@/services/plugins/pluginRuntime';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
-import { extractVersionChangelog } from '@/utils/changelogParser';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
+import { extractVersionChangelog } from './changelogParser';
 
 const ROOT = process.cwd();
 const read = (rel: string) => fs.readFileSync(path.resolve(ROOT, rel), 'utf8');

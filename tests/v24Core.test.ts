@@ -130,10 +130,6 @@ describe('MELUNE v2.4.0 brand, hot search, comments, artist, climax & i18n check
     expect(enUS['app.slogan']).toBe('Where Music Becomes Memory.');
     expect(zhCN['splash.line1']).toBe('让每一段旋律，都拥有自己的空间');
     expect(zhCN['splash.line2']).toBe('让每一种情绪，都能找到共鸣');
-    expect(zhCN['about.miChar']).toBe('弥');
-    expect(zhCN['about.yinChar']).toBe('音');
-    expect(zhCN['about.closing']).toBe('音乐终会停止，余音却可以绵延。');
-    expect(enUS['about.philosophyTitle']).toBe('Brand Philosophy');
     // Ensure compact zero-overflow speed normal label across all 3 locales
     expect(enUS['song.speedNormal']).toBe('1.0x');
     expect(zhCN['song.speedNormal']).toBe('1.0x');

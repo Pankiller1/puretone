@@ -4,11 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import type { PlaylistSummary, Song } from '@/types/music';
 import {
-  buildManifestCandidateUrls,
   compareSemver,
   FALLBACK_APP_VERSION,
-  isPrereleaseVersion,
-} from '@/services/update/updateService';
+} from '@/utils/appVersion';
 import {
   buildFoliaMosaicColumns,
   computeActiveLineSweepRatio,
@@ -67,33 +65,14 @@ function makePlaylist(overrides: Partial<PlaylistSummary> = {}): PlaylistSummary
   };
 }
 
-describe('v2.6.0 Module 1: Beta / Stable Dual Update Channels & SemVer 2.0 Pre-Release', () => {
+describe('v2.6.0 Module 1: SemVer 2.0 Pre-Release', () => {
   it('ranks SemVer 2.0 pre-releases accurately across alpha/beta/rc/stable', () => {
-    expect(isPrereleaseVersion('2.6.0-beta.1')).toBe(true);
-    expect(isPrereleaseVersion('2.6.0-rc.1')).toBe(true);
-    expect(isPrereleaseVersion('2.6.0')).toBe(false);
-
     expect(compareSemver('2.6.0', '2.6.0-rc.1')).toBeGreaterThan(0);
     expect(compareSemver('2.6.0-rc.1', '2.6.0-beta.2')).toBeGreaterThan(0);
     expect(compareSemver('2.6.0-beta.2', '2.6.0-beta.1')).toBeGreaterThan(0);
     expect(compareSemver('2.6.0-beta.10', '2.6.0-beta.2')).toBeGreaterThan(0);
     expect(compareSemver('2.6.0-beta.1', '2.5.5')).toBeGreaterThan(0);
     expect(compareSemver('2.6.0-beta.1', '2.6.0-beta.1')).toBe(0);
-  });
-
-  it('switches manifest candidate URLs cleanly between stable latest.json and beta.json', () => {
-    const stableUrls = buildManifestCandidateUrls('auto', '', 'stable');
-    const betaUrls = buildManifestCandidateUrls('auto', '', 'beta');
-
-    const stableManifests = stableUrls.filter((c) => c.kind === 'manifest');
-    expect(stableManifests.length).toBeGreaterThan(2);
-    expect(stableManifests.every((c) => c.url.includes('latest.json'))).toBe(true);
-    expect(stableUrls.some((c) => c.url.includes('beta.json'))).toBe(false);
-    expect(stableUrls.some((c) => c.kind === 'github-releases-list')).toBe(false);
-
-    expect(betaUrls[0].url).toContain('beta.json');
-    expect(betaUrls.filter((c) => c.url.includes('beta.json')).length).toBeGreaterThan(2);
-    expect(betaUrls.some((c) => c.kind === 'github-releases-list')).toBe(true);
   });
 
   it('verifies CI workflow preserves both latest.json and beta.json without cross-channel overwrite', () => {
@@ -364,7 +343,6 @@ describe('v2.6.0 Modules 2 & 4: Desktop Lyrics, Collapsible Settings & Plugin ku
 
   it('persists v2.6.0 settings & gates collapsible Settings cards, multiline plugin inputs, and native overlay hooks', () => {
     const settings = useSettingsStore();
-    expect(settings.updateChannel).toBe('stable');
     expect(settings.desktopLyricsEnabled).toBe(false);
     expect(settings.desktopLyricsDualLine).toBe(true);
     expect(settings.desktopLyricsColor).toBe('dynamic');
@@ -375,12 +353,7 @@ describe('v2.6.0 Modules 2 & 4: Desktop Lyrics, Collapsible Settings & Plugin ku
     const settingsVue = read('src/components/SettingsTabPanel.vue');
     expect(settingsVue).toContain('data-desktop-lyrics-card');
     expect(settingsVue).toContain('v-if="settings.desktopLyricsEnabled"');
-    expect(settingsVue).toContain('data-update-channel-fold');
-    expect(settingsVue).toContain('settings.updateChannel');
     expect(settingsVue).toContain('handlePreviewDesktopLyrics');
-
-    const updateModalVue = read('src/components/UpdateModal.vue');
-    expect(updateModalVue).toContain('data-update-beta-badge');
 
     const panelRendererVue = read('src/components/PluginPanelRenderer.vue');
     expect(panelRendererVue).toContain('data-plugin-multiline-input');
@@ -414,12 +387,6 @@ describe('v2.6.0 Modules 2 & 4: Desktop Lyrics, Collapsible Settings & Plugin ku
       'settings.desktopLyricsColorWhite',
       'settings.desktopLyricsColorGold',
       'settings.desktopLyricsColorCyan',
-      'update.releaseChannelLabel',
-      'update.releaseStable',
-      'update.releaseBeta',
-      'update.releaseStableHint',
-      'update.releaseBetaHint',
-      'update.routeLabel',
     ] as const;
 
     for (const k of keys) {

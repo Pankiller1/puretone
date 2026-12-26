@@ -1,7 +1,7 @@
 import { Buffer } from 'buffer';
 import cryptoShim from '@/polyfills/nodeCryptoShim';
 import { nativeHttpRequest } from '@/native/echoHttp';
-import { BUILTIN_CHINA_MIRRORS, wrapWithMirrorPrefix } from '@/services/update/updateService';
+import { BUILTIN_CHINA_MIRRORS, wrapWithMirrorPrefix } from '@/utils/githubMirrors';
 import {
   ALL_MELUNE_PERMISSIONS,
   MELUNE_EXT_PROTOCOL,

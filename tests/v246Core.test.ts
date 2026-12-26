@@ -10,7 +10,7 @@ import {
   useDecodedCover,
 } from '@/composables/useDecodedCover';
 import { useUiStore } from '@/stores/ui';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 import {
   buildCommentLikeAssign,
   KUGOU_COMMENT_SONG_CODE,
@@ -21,24 +21,14 @@ import {
 describe('v2.4.6 Brand Philosophy & Splash Replay', () => {
   it('stores the verbatim 5-line 弥音 · MELUNE brand manifesto in zh-CN and localized variants', () => {
     expect(zhCN['app.fullName']).toBe('弥音 · MELUNE');
-    expect(zhCN['about.miLine']).toBe('弥，是绵延，是充盈，也是声音穿越时间后的余韵。');
-    expect(zhCN['about.yinLine']).toBe('音，是旋律，是情感，也是每个人独一无二的精神世界。');
-    expect(zhCN['about.vision']).toBe('弥音，希望让每一段旋律都拥有自己的空间，让每一种情绪都能找到共鸣。');
-    expect(zhCN['about.closing']).toBe('音乐终会停止，余音却可以绵延。');
     expect(zhCN['splash.headline']).toBe('音乐终会停止，余音却可以绵延。');
-    expect(zhCN['about.replaySplash']).toBe('重温弥音开屏');
 
     for (const dict of [zhTW, enUS]) {
       expect(dict['splash.headline'].length).toBeGreaterThan(8);
-      expect(dict['about.miLine'].length).toBeGreaterThan(10);
-      expect(dict['about.yinLine'].length).toBeGreaterThan(10);
-      expect(dict['about.vision'].length).toBeGreaterThan(10);
-      expect(dict['about.closing'].length).toBeGreaterThan(8);
-      expect(dict['about.replaySplash'].length).toBeGreaterThan(3);
     }
   });
 
-  it('closes AccountVipSheet and increments splashReplaySeq when replaying splash from Settings', () => {
+  it('closes AccountVipSheet and increments splashReplaySeq when playing the launch animation', () => {
     setActivePinia(createPinia());
     const ui = useUiStore();
     ui.accountSheetOpen = true;

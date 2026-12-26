@@ -7,6 +7,7 @@ import iconDevices from '@iconify/icons-tabler/devices';
 import iconPlayerPlayFilled from '@iconify/icons-tabler/player-play-filled';
 import { echoSystem } from '@/native/echoSystem';
 import {
+  isDesktopRuntime,
   isDesktopUiMode,
   resolveActiveShellMode,
   shouldShowFormFactorEscapePill,
@@ -15,7 +16,7 @@ import {
 } from '@/platform/runtime';
 import { initKugouEngine } from '@/services/kugou/kugouEngine';
 import { hydratePlaylistCoverCache } from '@/services/playback/playlistCoverResolver';
-import { checkForAppUpdate, FALLBACK_APP_VERSION, type ReleaseUpdateInfo } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 import { buildLocalSyncEnvelope, mergeIncomingLanStatsPayload } from '@/services/sync/meluneSyncRunner';
 import { useSettingsStore } from '@/stores/settings';
 import { useAccountsStore } from '@/stores/accounts';
@@ -51,8 +52,6 @@ const PluginDetailSheet = defineAsyncComponent(() => import('@/components/Plugin
 const PluginInstallModal = defineAsyncComponent(() => import('@/components/PluginInstallModal.vue'));
 const LyricPosterModal = defineAsyncComponent(() => import('@/components/LyricPosterModal.vue'));
 const VerificationModal = defineAsyncComponent(() => import('@/components/VerificationModal.vue'));
-const UpdateModal = defineAsyncComponent(() => import('@/components/UpdateModal.vue'));
-const DesktopUpdateModal = defineAsyncComponent(() => import('@/desktop/components/DesktopUpdateModal.vue'));
 const MobileConnectSheet = defineAsyncComponent(() => import('@/components/MobileConnectSheet.vue'));
 const TvShellAsync = defineAsyncComponent(() => import('@/tv/TvShell.vue'));
 const CarShellAsync = defineAsyncComponent(() => import('@/car/CarShell.vue'));
@@ -71,7 +70,6 @@ const mountedOverlays = reactive({
   pluginInstall: false,
   lyricPoster: false,
   verification: false,
-  update: false,
   connect: false,
 });
 
@@ -82,6 +80,19 @@ const plugins = usePluginsStore();
 const player = usePlayerStore();
 const stats = useStatsStore();
 const statsReady = ref(false);
+const loadStats = ref(false);
+let archiveLoad = Promise.resolve();
+watch(() => loadStats.value && (isDesktopRuntime() ? accounts.activeAccount?.userid || '' : undefined), (account, _, onCleanup) => {
+  if (account === false) return;
+  statsReady.value = false;
+  let cancelled = false;
+  onCleanup(() => { cancelled = true; });
+  archiveLoad = archiveLoad.then(async () => {
+    if (cancelled) return;
+    await stats.hydrate(account);
+    if (!cancelled) statsReady.value = true;
+  }).catch(error => console.warn('Replay archive unavailable', error));
+});
 const ui = useUiStore();
 const network = useNetworkStore();
 const connect = useConnectStore();
@@ -183,8 +194,6 @@ function signalFirstFrameReady() {
     void echoSystem.notifyFirstFrameReady();
   }
 }
-const pendingAutoUpdate = ref<ReleaseUpdateInfo | null>(null);
-let autoUpdatePromptTimer: ReturnType<typeof setTimeout> | null = null;
 let nowPlayingPrewarmTimer: ReturnType<typeof setTimeout> | null = null;
 let onlineServicesStarted = false;
 let resolvedAppVersion = FALLBACK_APP_VERSION;
@@ -442,20 +451,6 @@ function openRequestedPluginSurface(pluginId: string) {
   plugins.openPlugin(cleanId);
 }
 
-function flushPendingAutoUpdateIfReady() {
-  if (!splashDone.value || !complianceReady.value || ui.complianceModalOpen || !pendingAutoUpdate.value) return;
-  if (autoUpdatePromptTimer) clearTimeout(autoUpdatePromptTimer);
-  autoUpdatePromptTimer = setTimeout(() => {
-    autoUpdatePromptTimer = null;
-    if (!splashDone.value || !complianceReady.value || ui.complianceModalOpen || !pendingAutoUpdate.value || ui.updateReleaseInfo) {
-      return;
-    }
-    const next = pendingAutoUpdate.value;
-    pendingAutoUpdate.value = null;
-    ui.updateReleaseInfo = next;
-  }, 260);
-}
-
 /**
  * Strictly gated behind explicit user acceptance of ComplianceDisclaimerModal:
  * ZERO external network requests or plugin launch hooks fire before the user agrees!
@@ -538,32 +533,7 @@ function startOnlineServicesOnce() {
       void activateMobileHostRuntime();
     }
   }, 900);
-
-  // Automatic cold-start update check (deferred to Stage 2 idle so cold open never stutters!)
-  setTimeout(async () => {
-    if (!settings.autoCheckUpdate) return;
-    try {
-      const update = await checkForAppUpdate({
-        silent: true,
-        currentVersion: resolvedAppVersion,
-        mirrorMode: settings.updateMirrorMode,
-        customMirror: settings.customUpdateMirror,
-        channel: settings.updateChannel,
-      });
-      if (update?.hasUpdate) {
-        mountedOverlays.update = true;
-        ui.availableUpdateVersion = update.latestVersion;
-        pendingAutoUpdate.value = update;
-      }
-    } catch {
-      // silent network error
-    }
-  }, 1800);
 }
-
-watch([splashDone, complianceReady, () => ui.complianceModalOpen, pendingAutoUpdate], () => {
-  flushPendingAutoUpdateIfReady();
-});
 
 watch(
   () => [ui.complianceAccepted, ui.complianceModalOpen],
@@ -589,7 +559,6 @@ watch(
     pluginInstall: Boolean(plugins.pendingReview),
     lyricPoster: Boolean(ui.lyricPosterSong),
     verification: Boolean(accounts.pendingChallenge),
-    update: Boolean(ui.updateReleaseInfo),
     connect: Boolean(ui.connectSheetOpen),
   }),
   (next) => {
@@ -606,7 +575,6 @@ watch(
     if (next.pluginInstall) mountedOverlays.pluginInstall = true;
     if (next.lyricPoster) mountedOverlays.lyricPoster = true;
     if (next.verification) mountedOverlays.verification = true;
-    if (next.update) mountedOverlays.update = true;
     if (next.connect) mountedOverlays.connect = true;
   },
   { immediate: true },
@@ -749,10 +717,6 @@ onUnmounted(() => {
     connect.stopMobileAutoSynergy();
     stopMobileHostRuntime();
   }
-  if (autoUpdatePromptTimer) {
-    clearTimeout(autoUpdatePromptTimer);
-    autoUpdatePromptTimer = null;
-  }
   if (nowPlayingPrewarmTimer) {
     clearTimeout(nowPlayingPrewarmTimer);
     nowPlayingPrewarmTimer = null;
@@ -771,7 +735,6 @@ function onSplashDone() {
     pendingCompliancePrompt.value = false;
     ui.complianceModalOpen = true;
   }
-  flushPendingAutoUpdateIfReady();
 }
 
 onMounted(async () => {
@@ -848,7 +811,7 @@ onMounted(async () => {
 
   // Stage 1 deferred non-blocking local hydration (stats + chunked plugin sandbox boot) after first paint!
   setTimeout(() => {
-    void stats.hydrate().then(() => { statsReady.value = true; });
+    loadStats.value = true;
     void plugins.hydrate(resolvedAppVersion);
   }, 110);
 
@@ -935,8 +898,6 @@ onMounted(async () => {
   <PluginInstallModal v-if="mountedOverlays.pluginInstall" />
   <LyricPosterModal v-if="mountedOverlays.lyricPoster" />
   <VerificationModal v-if="mountedOverlays.verification" />
-  <DesktopUpdateModal v-if="mountedOverlays.update && desktopMode" />
-  <UpdateModal v-else-if="mountedOverlays.update" />
   <MobileConnectSheet v-if="mountedOverlays.connect && !desktopMode" />
   <ComplianceDisclaimerModal :is-tv-mode="tvMode" />
   <SplashOverlay :skip-initial="skipInitialSplash" @done="onSplashDone" />

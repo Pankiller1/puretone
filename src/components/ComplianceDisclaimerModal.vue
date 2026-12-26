@@ -54,7 +54,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useUiStore } from '@/stores/ui';
 import { useI18n } from '@/i18n';
 import { echoSystem } from '@/native/echoSystem';
-import { APP_REPO_URL, FALLBACK_APP_VERSION, getCurrentAppVersion } from '@/services/update/updateService';
+import { APP_REPO_URL, FALLBACK_APP_VERSION, getCurrentAppVersion } from '@/utils/appVersion';
 import PureToneMark from './PureToneMark.vue';
 
 const props = withDefaults(

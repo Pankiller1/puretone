@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeSong, parseStructuredIntro } from '@/services/kugou/kugouEngine';
-import {
-  buildApkDownloadCandidates,
-  buildManifestCandidateUrls,
-  normalizeMirrorPrefix,
-  parseLatestManifestJson,
-  pickReleaseApkAsset,
-} from '@/services/update/updateService';
 
 describe('MELUNE v2.4.1 core upgrades', () => {
   it('parses KuGou multi-section artist long_intro array without [object Object]', () => {
@@ -54,61 +47,5 @@ describe('MELUNE v2.4.1 core upgrades', () => {
     expect(song.album).toBe('Sounds of Silence (Remastered)');
     expect(song.coverUrl).toContain('/480/');
     expect(song.hashFlac).toBe('B08604745D302207EE6ABDB3A17ADC99');
-  });
-
-  it('builds Mainland China multi-mirror manifest and APK candidate queues with custom override', () => {
-    expect(normalizeMirrorPrefix('https://mirror.example.com')).toBe('https://mirror.example.com/');
-    expect(normalizeMirrorPrefix('invalid-url')).toBe('');
-
-    const autoManifests = buildManifestCandidateUrls('auto', 'https://my-cf.example.com');
-    expect(autoManifests[0].url).toBe(
-      'https://my-cf.example.com/https://raw.githubusercontent.com/HaydenXue/puretone/updates/latest.json',
-    );
-    expect(autoManifests.some((m) => m.url.includes('fastly.jsdelivr.net'))).toBe(true);
-    expect(autoManifests[autoManifests.length - 1].kind).toBe('github-api');
-
-    const directManifests = buildManifestCandidateUrls('direct');
-    expect(directManifests.every((m) => m.url.includes('github'))).toBe(true);
-    expect(directManifests.some((m) => m.url.includes('ghfast.top'))).toBe(false);
-
-    const apkUrl = 'https://github.com/HaydenXue/puretone/releases/download/v2.4.1/MELUNE-v2.4.1-release.apk';
-    const autoDl = buildApkDownloadCandidates(apkUrl, 'auto', 'https://my-cf.example.com/');
-    expect(autoDl[0].url).toBe(`https://my-cf.example.com/${apkUrl}`);
-    expect(autoDl.some((c) => c.url.startsWith('https://ghfast.top/'))).toBe(true);
-    expect(autoDl[autoDl.length - 1].url).toBe(apkUrl);
-
-    const directDl = buildApkDownloadCandidates(apkUrl, 'direct');
-    expect(directDl).toHaveLength(1);
-    expect(directDl[0].url).toBe(apkUrl);
-  });
-
-  it('parses latest.json manifest and extracts APK SHA-256 digest safely', () => {
-    const validSha = 'a'.repeat(64);
-    const parsed = parseLatestManifestJson(
-      JSON.stringify({
-        version: 'v2.4.1',
-        title: '弥音 · MELUNE v2.4.1',
-        publishedAt: '2026-11-27',
-        releaseNotes: '测试日志',
-        apkFileName: 'MELUNE-v2.4.1-release.apk',
-        apkSizeBytes: 7162250,
-        apkSha256: validSha,
-      }),
-    );
-    expect(parsed?.version).toBe('2.4.1');
-    expect(parsed?.apkSha256).toBe(validSha);
-    expect(parsed?.githubDownloadUrl).toContain('MELUNE-v2.4.1-release.apk');
-
-    expect(parseLatestManifestJson('<html>502 Bad Gateway</html>')).toBeNull();
-
-    const picked = pickReleaseApkAsset([
-      {
-        name: 'MELUNE-v2.4.1-release.apk',
-        browser_download_url: 'https://github.com/HaydenXue/puretone/releases/download/v2.4.1/MELUNE-v2.4.1-release.apk',
-        size: 7162250,
-        digest: `sha256:${validSha}`,
-      },
-    ]);
-    expect(picked?.sha256).toBe(validSha);
   });
 });

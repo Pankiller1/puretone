@@ -20,8 +20,8 @@ import { usePluginsStore } from '../src/stores/plugins';
 import { pluginRuntime } from '../src/services/plugins/pluginRuntime';
 import { computeUtf8Sha256Hex, validatePluginManifest, validateRegistryIndex } from '../src/services/plugins/registryClient';
 import { echoSystem } from '../src/native/echoSystem';
-import { FALLBACK_APP_VERSION } from '../src/services/update/updateService';
-import { extractVersionChangelog } from '../src/utils/changelogParser';
+import { FALLBACK_APP_VERSION } from '../src/utils/appVersion';
+import { extractVersionChangelog } from './changelogParser';
 import { enUS, zhCN, zhTW } from '../src/i18n/messages';
 
 const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');

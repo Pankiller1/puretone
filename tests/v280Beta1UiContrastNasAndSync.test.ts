@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { applyLiquidGlassToDocument } from '@/utils/liquidGlassTheme';
 import { isDirectAudioUri, isLanNasAudioUri, resolvePlayableStream } from '@/services/playback/urlResolver';
-import { compareSemver } from '@/services/update/updateService';
+import { compareSemver } from '@/utils/appVersion';
 import type { Song } from '@/types/music';
 
 const ROOT = process.cwd();

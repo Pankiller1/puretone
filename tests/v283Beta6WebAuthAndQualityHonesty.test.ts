@@ -46,7 +46,7 @@ import {
   resolvePlayableStream,
 } from '@/services/playback/urlResolver';
 import { isAllowedWebAuthUrl, openNativeWebAuthLogin } from '@/native/echoWebAuth';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 
 const APP_ROOT = path.resolve(__dirname, '..');
 const PLUGINS_ROOT = path.resolve(APP_ROOT, '..', 'melune-plugins');

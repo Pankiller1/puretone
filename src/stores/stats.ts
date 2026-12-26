@@ -7,9 +7,6 @@ import {
   MONTHLY_HISTORY_MONTHS,
   MONTHLY_TOP_ARTISTS,
   MONTHLY_TOP_SONGS,
-  SYNC_MONTHLY_HISTORY_MONTHS,
-  SYNC_MONTHLY_TOP_ARTISTS,
-  SYNC_MONTHLY_TOP_SONGS,
   aggregateMonthlyMaps,
   backfillMonthlyFromLegacy,
   createEmptyMonthlyBucket,
@@ -264,6 +261,9 @@ export const useStatsStore = defineStore('stats', () => {
   const ownArtists = ref<Record<string, number>>({});
   const peerShards = ref<Record<string, PeerListeningShard>>({});
 
+  const archiveScope = ref('');
+  const storageKey = computed(() => STATS_KEY_V2 + archiveScope.value);
+  let loaded = false;
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
   function bumpMonthlyDeltaMap(
@@ -347,9 +347,9 @@ export const useStatsStore = defineStore('stats', () => {
       const shard = { ...(rawShard as PeerListeningShard) };
       if (shard.monthly && typeof shard.monthly === 'object') {
         shard.monthly = pruneMonthlyBuckets(shard.monthly, {
-          maxMonths: SYNC_MONTHLY_HISTORY_MONTHS,
-          maxSongs: SYNC_MONTHLY_TOP_SONGS,
-          maxArtists: SYNC_MONTHLY_TOP_ARTISTS,
+          maxMonths: MONTHLY_HISTORY_MONTHS,
+          maxSongs: MONTHLY_TOP_SONGS,
+          maxArtists: MONTHLY_TOP_ARTISTS,
           stripSongCovers: true,
         });
       }
@@ -464,14 +464,16 @@ export const useStatsStore = defineStore('stats', () => {
     return trimmed;
   }
 
-  function exportOwnShard(deviceId: string, platform: string): PeerListeningShard {
+  function exportOwnShard(deviceId: string, platform: string, format: 'compact' | 'replay' = 'compact'): PeerListeningShard {
     return {
       deviceId,
       platform,
       totalSeconds: Math.max(0, Number(ownTotalSeconds.value) || 0),
       totalPlays: Math.max(0, Number(ownTotalPlays.value) || 0),
       daily: pruneDailyBuckets({ ...ownDaily.value }, 35),
-      monthly: trimMonthlyForSync(ownMonthly.value),
+      monthly: format === 'replay'
+        ? pruneMonthlyBuckets(ownMonthly.value, { stripSongCovers: true })
+        : trimMonthlyForSync(ownMonthly.value),
       songs: trimSongMap(ownSongs.value, 120),
       updatedAt: Date.now(),
     };
@@ -512,9 +514,9 @@ export const useStatsStore = defineStore('stats', () => {
         }
       }
       const mergedMonthly = mergeMonthlyMapMax(prev?.monthly || {}, shard.monthly || {}, {
-        maxMonths: SYNC_MONTHLY_HISTORY_MONTHS,
-        maxSongs: SYNC_MONTHLY_TOP_SONGS,
-        maxArtists: SYNC_MONTHLY_TOP_ARTISTS,
+        maxMonths: MONTHLY_HISTORY_MONTHS,
+        maxSongs: MONTHLY_TOP_SONGS,
+        maxArtists: MONTHLY_TOP_ARTISTS,
         stripSongCovers: true,
       });
       nextPeers[devId] = {
@@ -531,7 +533,7 @@ export const useStatsStore = defineStore('stats', () => {
     }
     peerShards.value = nextPeers;
     recomputeAggregatedFromShards();
-    await echoSystem.kvSetJson(STATS_KEY_V2, exportSnapshot());
+    await echoSystem.kvSetJson(storageKey.value, exportSnapshot());
     return { mergedDevices };
   }
 
@@ -573,7 +575,7 @@ export const useStatsStore = defineStore('stats', () => {
     if (saveTimer) return;
     saveTimer = setTimeout(() => {
       saveTimer = null;
-      void echoSystem.kvSetJson(STATS_KEY_V2, exportSnapshot());
+      void echoSystem.kvSetJson(storageKey.value, exportSnapshot());
     }, 1400);
   }
 
@@ -645,13 +647,35 @@ export const useStatsStore = defineStore('stats', () => {
       hourly.value = raw.hourlyDate === today ? normalizeHourly(raw.hourly) : createEmptyHourlyBuckets();
       recomputeAggregatedFromShards();
     }
-    await echoSystem.kvSetJson(STATS_KEY_V2, exportSnapshot());
+    await echoSystem.kvSetJson(storageKey.value, exportSnapshot());
   }
 
-  async function hydrate() {
-    const savedV2 = await echoSystem.kvGetJson<Partial<PersistedListeningStatsV2> | null>(STATS_KEY_V2, null);
+  // v1/v2 archives predate account separation. Keep the original keys for the
+  // first desktop account and never offer that history to a subsequent login.
+  async function hydrate(desktopAccount?: string) {
+    let scope = '';
+    if (desktopAccount !== undefined) {
+      const ownerKey = 'replay.archive.owner.v1';
+      const owner = await echoSystem.kvGetJson(ownerKey, '');
+      if (!owner && desktopAccount) await echoSystem.kvSetJson(ownerKey, desktopAccount);
+      if (owner && owner !== desktopAccount) scope = desktopAccount ? '.user.' + desktopAccount : '.guest';
+    }
+    if (loaded && scope === archiveScope.value) return;
+    const switching = loaded;
+    const savedV2 = await echoSystem.kvGetJson<Partial<PersistedListeningStatsV2> | null>(STATS_KEY_V2 + scope, null);
+    if (loaded && saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      await echoSystem.kvSetJson(storageKey.value, exportSnapshot());
+    }
+    archiveScope.value = scope;
+    loaded = true;
     if (savedV2 && typeof savedV2 === 'object') {
       await importSnapshot(savedV2);
+      return;
+    }
+    if (scope) {
+      await importSnapshot({});
       return;
     }
     // Smoothly migrate v1 listening stats into v2 daily buckets
@@ -665,6 +689,8 @@ export const useStatsStore = defineStore('stats', () => {
         };
       }
       await importSnapshot({ ...savedV1, daily: migratedDaily });
+    } else if (switching) {
+      await importSnapshot({});
     }
   }
 
@@ -780,6 +806,7 @@ export const useStatsStore = defineStore('stats', () => {
     topSongs,
     topArtist,
     peerShards,
+    archiveScope,
     hydrate,
     recordSongPlay,
     addListeningDeltaSec,

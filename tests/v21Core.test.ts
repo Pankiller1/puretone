@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { computeTitleCrossfade } from '@/composables/useCollapsingTitle';
 import { sortPlaylistSongs } from '@/services/playback/playlistSnapshotCache';
 import { stripAudioExtension } from '@/services/kugou/kugouEngine';
-import { compareSemver, pickReleaseApkAsset } from '@/services/update/updateService';
+import { compareSemver } from '@/utils/appVersion';
 import type { Song } from '@/types/music';
 
 function makeSong(overrides: Partial<Song> & { id: string; title: string; artist: string }): Song {
@@ -91,26 +91,11 @@ describe('stripAudioExtension', () => {
   });
 });
 
-describe('updateService semver and APK asset selection', () => {
+describe('app version comparison', () => {
   it('compares semver tags accurately with or without v prefix', () => {
     expect(compareSemver('v2.1.0', '2.0.0')).toBeGreaterThan(0);
     expect(compareSemver('2.1.0', '2.1.0')).toBe(0);
     expect(compareSemver('2.0.9', '2.1.0')).toBeLessThan(0);
     expect(compareSemver('v2.10.0', 'v2.2.0')).toBeGreaterThan(0);
-  });
-
-  it('prefers release APK over debug APK and falls back gracefully', () => {
-    const picked = pickReleaseApkAsset([
-      { name: 'PureTone-debug.apk', browser_download_url: 'https://example.com/debug.apk', size: 9_000_000 },
-      { name: 'PureTone-v2.1.0-release.apk', browser_download_url: 'https://example.com/release.apk', size: 8_500_000 },
-    ]);
-    expect(picked?.fileName).toBe('PureTone-v2.1.0-release.apk');
-    expect(picked?.url).toBe('https://example.com/release.apk');
-
-    const fallback = pickReleaseApkAsset([
-      { name: 'checksums.txt', browser_download_url: 'https://example.com/checksums.txt' },
-      { name: 'app-debug.apk', browser_download_url: 'https://example.com/app-debug.apk', size: 9_100_000 },
-    ]);
-    expect(fallback?.fileName).toBe('app-debug.apk');
   });
 });

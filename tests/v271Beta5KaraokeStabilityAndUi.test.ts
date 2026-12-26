@@ -7,7 +7,7 @@ import { echoSystem } from '@/native/echoSystem';
 import { kugouApi } from '@/services/kugou/kugouEngine';
 import { pluginRuntime } from '@/services/plugins/pluginRuntime';
 import { computeUtf8Sha256Hex, validatePluginManifest } from '@/services/plugins/registryClient';
-import { extractVersionChangelog } from '@/utils/changelogParser';
+import { extractVersionChangelog } from './changelogParser';
 
 const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 

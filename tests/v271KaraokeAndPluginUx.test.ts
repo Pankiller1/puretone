@@ -8,7 +8,7 @@ import { computeUtf8Sha256Hex, validatePluginManifest } from '@/services/plugins
 import { pluginRuntime } from '@/services/plugins/pluginRuntime';
 import { MELUNE_EXT_PROTOCOL } from '@/services/plugins/types';
 import { usePluginsStore } from '@/stores/plugins';
-import { extractVersionChangelog } from '@/utils/changelogParser';
+import { extractVersionChangelog } from './changelogParser';
 import { zhCN, zhTW, enUS } from '@/i18n/messages';
 
 const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
@@ -328,9 +328,8 @@ describe('v2.7.1-beta.1 Real-Time Karaoke DSP & Unified Plugin UX', () => {
     const playerPlugin = read('android/app/src/main/java/com/xhd2005/puretone/plugins/EchoPlayerPlugin.kt');
     expect(playerPlugin).toMatch(/fun setVocalRemovalConfig[\s\S]*?ensureServiceBound/);
 
-    // 2. All 9 lazy overlays watch props/state with immediate: true & UpdateModal supports expectedSizeBytes + cancel
+    // 2. Lazy overlays watch props/state with immediate: true + cancel
     const overlayWatchFiles = [
-      'src/components/UpdateModal.vue',
       'src/components/SongCommentsSheet.vue',
       'src/components/UnblockSourceSheet.vue',
       'src/components/LyricPosterModal.vue',
@@ -343,13 +342,6 @@ describe('v2.7.1-beta.1 Real-Time Karaoke DSP & Unified Plugin UX', () => {
     for (const file of overlayWatchFiles) {
       expect(read(file)).toContain('immediate: true');
     }
-    const sysPlugin = read('android/app/src/main/java/com/xhd2005/puretone/plugins/EchoSystemPlugin.kt');
-    expect(sysPlugin).toContain('expectedSizeBytes');
-    expect(sysPlugin).toContain('Accept-Encoding');
-    expect(sysPlugin).toContain('fun cancelUpdateDownload');
-    const updateModal = read('src/components/UpdateModal.vue');
-    expect(updateModal).toContain('data-update-cancel-btn');
-    expect(updateModal).toContain('expectedSizeBytes');
 
     // 3. Anti-flicker landscape stages & FluidCoverBackground staticMode
     const fluidBg = read('src/components/FluidCoverBackground.vue');
@@ -407,8 +399,6 @@ describe('v2.7.1-beta.1 Real-Time Karaoke DSP & Unified Plugin UX', () => {
 
     // 6. New i18n keys + beta.2 changelog extraction
     for (const k of [
-      'update.cancelDownload',
-      'update.cancelledToast',
       'playlist.batchDownloadConfirmTitle',
       'playlist.batchDownloadConfirmSub',
       'playlist.batchDownloadConfirmBtn',

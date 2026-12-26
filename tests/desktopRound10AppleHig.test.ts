@@ -164,7 +164,7 @@ describe('Round 10 — Native PC Download Manager (echo-music-download v2.4.5 Pa
   });
 });
 
-describe('Round 10 — macOS 7-Category Settings & Native Save Backup Center', () => {
+describe('Round 10 — macOS 6-Category Settings & Native Save Backup Center', () => {
   it('registers native echo_sys_save_text_file command in Rust Tauri backend and TypeScript bridges', () => {
     const libRs = readRel('src-tauri/src/lib.rs');
     const bridge = readRel('src/platform/tauriBridges.ts');
@@ -176,10 +176,10 @@ describe('Round 10 — macOS 7-Category Settings & Native Save Backup Center', (
     expect(sys).toContain('async saveBackupJsonFile(');
   });
 
-  it('consolidates DesktopSettingsView into 7 balanced macOS categories with Storage Bar & Dual Backup Center', () => {
+  it('consolidates DesktopSettingsView into 6 balanced macOS categories with Storage Bar & Dual Backup Center', () => {
     const settingsView = readRel('src/desktop/views/DesktopSettingsView.vue');
-    const categoryMatches = settingsView.match(/id:\s*'(appearance|window|playback|eq|lyrics|storage|about)'/g) || [];
-    expect(categoryMatches.length).toBeGreaterThanOrEqual(7);
+    const categoryMatches = settingsView.match(/id:\s*'(appearance|window|playback|eq|lyrics|storage)'/g) || [];
+    expect(categoryMatches.length).toBe(6);
     // Eliminates redundant empty plugins category pane and hardcoded English "Cache Limit"
     expect(settingsView).not.toContain("id: 'plugins'");
     expect(settingsView).not.toContain('>Cache Limit<');

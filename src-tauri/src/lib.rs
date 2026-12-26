@@ -2,8 +2,8 @@ mod audio;
 mod connect;
 mod http;
 mod local_media;
+mod replay_lan;
 mod storage;
-mod updater;
 mod web_auth;
 
 use std::fs;
@@ -29,7 +29,6 @@ use connect::ConnectState;
 use http::HttpState;
 use local_media::{sanitize_file_name, DownloadState};
 use storage::StorageState;
-use updater::UpdaterState;
 
 #[cfg(target_os = "macos")]
 mod macos_power {
@@ -136,10 +135,6 @@ pub struct AppLaunchFlags {
     pub pending_open_plugin_id: Option<String>,
     pub version_name: String,
     pub version_code: u32,
-    pub os: String,
-    pub arch: String,
-    pub native_arch: String,
-    pub is_rosetta: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -732,17 +727,12 @@ fn echo_sys_launch_flags(
         .lock()
         .ok()
         .and_then(|mut g| g.take());
-    let host = updater::detect_host_runtime_arch();
     AppLaunchFlags {
         open_now_playing: false,
         pending_deep_link: deep,
         pending_open_plugin_id: None,
         version_name: app.package_info().version.to_string(),
         version_code: 84,
-        os: host.os,
-        arch: host.arch,
-        native_arch: host.native_arch,
-        is_rosetta: host.is_rosetta,
     }
 }
 
@@ -1569,8 +1559,6 @@ fn setup_macos_native_menu(app: &AppHandle) -> Result<(), Box<dyn std::error::Er
         .accelerator("CmdOrCtrl+,")
         .build(app)?;
     let app_submenu = SubmenuBuilder::new(app, "MELUNE")
-        .item(&PredefinedMenuItem::about(app, Some("关于弥音 · MELUNE"), None)?)
-        .separator()
         .item(&prefs_item)
         .separator()
         .item(&PredefinedMenuItem::hide(app, Some("隐藏弥音"))?)
@@ -1792,7 +1780,6 @@ pub fn run() {
                 hwnd_raw,
             )?);
             AudioEngineState::spawn_time_ticker(audio_state.clone());
-            let updater_state = UpdaterState::new();
             let connect_state = ConnectState::new(handle.clone());
 
             app.manage(http_state);
@@ -1800,8 +1787,8 @@ pub fn run() {
             app.manage(download_state);
             app.manage(desktop_state);
             app.manage(audio_state);
-            app.manage(updater_state);
             app.manage(connect_state);
+            app.manage(replay_lan::ReplayLan::default());
 
             // Explicitly bind crisp 256px rounded-rectangle squircle icon at runtime on Windows so Taskbar & Alt-Tab
             // never fall back to stale shell IconCache entries (macOS uses its dedicated HIG icon.icns bundle).
@@ -1960,12 +1947,8 @@ pub fn run() {
             audio::echo_player_clear_cache,
             audio::echo_player_list_devices,
             audio::echo_player_set_device,
-            // Native In-App Desktop Self-Updater (Multi-Mirror + SHA-256 + NSIS/Portable)
-            updater::echo_sys_get_install_mode,
-            updater::echo_sys_download_desktop_update,
-            updater::echo_sys_cancel_desktop_update,
-            updater::echo_sys_install_desktop_update,
             // App-Native Zero-Friction MELUNE Connect (UDP Auto-Discovery + HTTP + HMAC Handshake + Built-in Web Remote)
+            replay_lan::echo_replay_lan_update,
             connect::echo_connect_get_info,
             connect::echo_connect_set_account_secret,
             connect::echo_connect_set_discovery,

@@ -1,6 +1,6 @@
 import type { Song } from '@/types/music';
 import { echoSystem } from '@/native/echoSystem';
-import { isDesktopRuntime } from '@/platform/runtime';
+import { isDesktopRuntime, isMacDesktopRuntime } from '@/platform/runtime';
 import { usePlayerStore } from '@/stores/player';
 import { useSettingsStore } from '@/stores/settings';
 import { useStatsStore, type PeerListeningShard, type SongPlayStat, type StatBucket } from '@/stores/stats';
@@ -95,7 +95,7 @@ export async function buildLocalSyncEnvelope(): Promise<MeluneSyncEnvelope> {
   const settings = useSettingsStore();
 
   const devId = await connect.ensureLocalDeviceId();
-  const platform = isDesktopRuntime() ? 'windows' : 'android';
+  const platform = isDesktopRuntime() ? (isMacDesktopRuntime() ? 'macos' : 'windows') : 'android';
   const ownShard = stats.exportOwnShard(devId, platform);
 
   const deviceShards: Record<string, DeviceStatsShard> = {};

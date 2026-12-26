@@ -8,7 +8,7 @@ import {
   PREFETCH_TTL_MS,
 } from '@/services/playback/urlResolver';
 import { decidePlaybackRecovery, MAX_STREAM_RECOVERY_ATTEMPTS } from '@/services/playback/playbackRecovery';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 
 const SAMPLE_SONG = {
   id: 'song-1',

@@ -44,13 +44,7 @@ class PureTonePluginUnitTest {
     }
 
     @Test
-    fun apkVerificationHelpers_validateZipMagicAndSha256() {
-        val validApkHeader = byteArrayOf(0x50, 0x4B, 0x03, 0x04, 0x14, 0x00)
-        val htmlProxyError = "<!DOCTYPE html><html>403</html>".toByteArray()
-        assertTrue(EchoSystemPlugin.isValidApkHeader(validApkHeader))
-        assertFalse(EchoSystemPlugin.isValidApkHeader(htmlProxyError))
-        assertFalse(EchoSystemPlugin.isValidApkHeader(byteArrayOf(0x50, 0x4B)))
-
+    fun sha256Hex_matchesKnownDigest() {
         assertEquals(
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
             EchoSystemPlugin.sha256Hex("abc".toByteArray()),
@@ -371,12 +365,12 @@ class PureTonePluginUnitTest {
     }
 
     @Test
-    fun securityHelpers_validateHttpSchemeBoundedBodyAndSignedUpdateMirrors() {
+    fun securityHelpers_validateHttpSchemeBoundedBody() {
         // EchoHttpPlugin URL scheme allowlist
         assertTrue(EchoHttpPlugin.isAllowedHttpUrl("https://api.github.com/repos/xhd2005/puretone"))
         assertTrue(EchoHttpPlugin.isAllowedHttpUrl("http://imge.kugou.com/cover.jpg"))
         assertFalse(EchoHttpPlugin.isAllowedHttpUrl("file:///data/data/com.xhd2005.puretone/databases/puretone_kv.db"))
-        assertFalse(EchoHttpPlugin.isAllowedHttpUrl("content://com.xhd2005.puretone.fileprovider/updates/a.apk"))
+        assertFalse(EchoHttpPlugin.isAllowedHttpUrl("content://com.xhd2005.puretone.fileprovider/share/audio.mp3"))
         assertFalse(EchoHttpPlugin.isAllowedHttpUrl("javascript:alert(1)"))
         assertFalse(EchoHttpPlugin.isAllowedHttpUrl(""))
 
@@ -391,18 +385,9 @@ class PureTonePluginUnitTest {
         }
         assertTrue("readBoundedBytes must reject payloads over cap", threw)
 
-        // EchoSystemPlugin Keystore sensitivity & APK update mirror policy
+        // EchoSystemPlugin Keystore sensitivity
         assertTrue(EchoSystemPlugin.isSensitiveKvKey("accounts.v1"))
         assertFalse(EchoSystemPlugin.isSensitiveKvKey("settings.v1"))
-
-        val validSha = "a".repeat(64)
-        val ghApk = "https://github.com/xhd2005/puretone/releases/download/v2.4.12/MELUNE-v2.4.12-release.apk"
-        val mirrorApk = "https://ghfast.top/$ghApk"
-
-        assertTrue(EchoSystemPlugin.isUpdateCandidateAllowed(ghApk, ""))
-        assertTrue(EchoSystemPlugin.isUpdateCandidateAllowed(mirrorApk, validSha))
-        assertFalse("Non-GitHub mirror without SHA-256 must be rejected", EchoSystemPlugin.isUpdateCandidateAllowed(mirrorApk, ""))
-        assertFalse("Cleartext HTTP APK must always be rejected", EchoSystemPlugin.isUpdateCandidateAllowed("http://github.com/a.apk", validSha))
 
         // melune://ext/* deep link allowlist
         assertTrue(EchoSystemPlugin.isAllowedMeluneDeepLink("melune://ext/install?registry=https%3A%2F%2Fexample.com%2Fr.json&id=demo"))

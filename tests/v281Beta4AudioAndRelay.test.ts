@@ -5,9 +5,8 @@ import { createPinia, setActivePinia } from 'pinia';
 import { computeCoverCarouselLayout } from '@/utils/heroMorph';
 import {
   APP_REPO,
-  buildManifestCandidateUrls,
   FALLBACK_APP_VERSION,
-} from '@/services/update/updateService';
+} from '@/utils/appVersion';
 import { DEFAULT_PLUGIN_REGISTRY_URL } from '@/services/plugins/types';
 import {
   formatDevicePlatformLabel,
@@ -28,10 +27,6 @@ describe('MELUNE v2.8.1-beta.4 — Audio Stability, Dynamic FM, Tray Console, Ha
     expect(APP_REPO).toBe('HaydenXue/puretone');
     expect(DEFAULT_PLUGIN_REGISTRY_URL).toContain('HaydenXue/melune-plugins');
     expect(FALLBACK_APP_VERSION).toBe('2.8.5');
-
-    const manifests = buildManifestCandidateUrls('auto', '', 'beta', 'android');
-    expect(manifests.some((m) => m.url.includes('HaydenXue/puretone'))).toBe(true);
-    expect(manifests.some((m) => m.url.includes('xhd2005/puretone'))).toBe(false);
 
     const desktopPluginsSrc = read('src/desktop/desktopPlugins.ts');
     expect(desktopPluginsSrc).toContain('HaydenXue/melune-plugins');

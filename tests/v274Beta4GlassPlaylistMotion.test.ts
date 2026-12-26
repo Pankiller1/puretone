@@ -10,8 +10,8 @@ import {
   sanitizeLiquidGlassPreset,
 } from '@/utils/liquidGlassTheme';
 import { computeEdgeSwipeSettleMs } from '@/composables/useEdgeSwipeBack';
-import { extractVersionChangelog, parseStructuredChangelog } from '@/utils/changelogParser';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { extractVersionChangelog, parseStructuredChangelog } from './changelogParser';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 
 const rootDir = path.resolve(__dirname, '..');
 const read = (rel: string) => fs.readFileSync(path.join(rootDir, rel), 'utf-8');

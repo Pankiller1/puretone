@@ -134,7 +134,6 @@ try {
 2. 请保持 WebView2Loader.dll 与 MELUNE.exe 位于同一目录下。
 3. 本软件仅使用 Windows 系统自带的 Microsoft Edge WebView2 运行时，
    所有账号凭据通过 Windows 凭据管理器加密存储于本机，零第三方后端服务器。
-4. PC 端更新通道已与 Android APK 物理隔离，本地测试期间不会弹出手机版更新提示。
 
 快捷键速查：
 - Space          播放 / 暂停

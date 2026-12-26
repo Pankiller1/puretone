@@ -264,13 +264,12 @@ describe('v2.7.1-beta.6 APK Slimming, Cloud Accompany/Effects, Settings Refactor
     vi.unstubAllGlobals();
   });
 
-  it('compiles SettingsTabPanel cleanly with 4 groups, CSS safety, anti-flicker rules & concise outputGain labels', () => {
+  it('compiles SettingsTabPanel cleanly with 3 groups, CSS safety, anti-flicker rules & concise outputGain labels', () => {
     const settingsSrc = read('src/components/SettingsTabPanel.vue');
     expect(settingsSrc).toContain('data-settings-audio-entry');
     expect(settingsSrc).toContain("settings.groupAppearance");
     expect(settingsSrc).toContain("settings.groupLyrics");
     expect(settingsSrc).toContain("settings.groupSystem");
-    expect(settingsSrc).toContain("settings.groupUpdate");
     expect(settingsSrc).not.toContain('<AudioEngineSettingsPanel');
     expect(settingsSrc).not.toContain(':global(.dark)');
     expect(settingsSrc).not.toContain('color-mix(');

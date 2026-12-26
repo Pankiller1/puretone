@@ -63,8 +63,6 @@ export type LyricAlignMode = 'auto' | 'center' | 'left';
 export type LyricRenderMode = 'karaoke' | 'line';
 export type TrackTransitionFadeMs = 0 | 1500 | 3000 | 5000;
 export type { OutputGainDb, TransitionModeId };
-export type UpdateMirrorMode = 'auto' | 'direct';
-export type UpdateChannel = 'stable' | 'beta';
 export type DesktopLyricsColorPreset = 'dynamic' | 'white' | 'gold' | 'cyan';
 export type DesktopLyricsStyle = 'glass' | 'clean';
 export type LandscapeStageMode = 'studio' | 'mosaic' | 'coverflow';
@@ -123,12 +121,7 @@ export interface PersistedSettings {
   desktopLyricsShowInApp: boolean;
   landscapeDefaultMode: LandscapeStageMode;
   hapticsEnabled: boolean;
-  autoCheckUpdate: boolean;
   audioCacheMaxMb: AudioCacheLimitMb;
-  updateMirrorMode: UpdateMirrorMode;
-  updateChannel: UpdateChannel;
-  updateChannelExplicit?: boolean;
-  customUpdateMirror: string;
   desktopAmbientTint?: boolean;
   desktopCloseToTray?: boolean;
   desktopUiScale?: number;
@@ -209,11 +202,7 @@ const DEFAULTS: PersistedSettings = {
   desktopLyricsShowInApp: false,
   landscapeDefaultMode: 'studio',
   hapticsEnabled: true,
-  autoCheckUpdate: true,
   audioCacheMaxMb: 2048,
-  updateMirrorMode: 'auto',
-  updateChannel: 'stable',
-  customUpdateMirror: '',
   desktopAmbientTint: true,
   desktopCloseToTray: true,
   desktopUiScale: 100,
@@ -361,19 +350,6 @@ export function sanitizeOutputGainDb(raw: unknown): OutputGainDb {
   const n = Number(raw);
   if (n === 0 || n === 2.5 || n === 4.5 || n === 6) return n;
   return DEFAULTS.outputGainDb;
-}
-
-function sanitizeMirrorMode(raw: unknown): UpdateMirrorMode {
-  return raw === 'direct' ? 'direct' : 'auto';
-}
-
-export function resolveDefaultUpdateChannelForVersion(version?: string): UpdateChannel {
-  const clean = String(version || '').trim().replace(/^v/i, '');
-  return /^\d+\.\d+\.\d+-[0-9A-Za-z.-]+/.test(clean) ? 'beta' : 'stable';
-}
-
-function sanitizeUpdateChannel(raw: unknown): UpdateChannel {
-  return raw === 'beta' ? 'beta' : 'stable';
 }
 
 function sanitizeDesktopLyricsColor(raw: unknown): DesktopLyricsColorPreset {
@@ -601,12 +577,7 @@ export const useSettingsStore = defineStore('settings', () => {
     root.style.setProperty('--dt-font-sans', fontStack);
   }
   const hapticsEnabled = ref<boolean>(DEFAULTS.hapticsEnabled);
-  const autoCheckUpdate = ref<boolean>(DEFAULTS.autoCheckUpdate);
   const audioCacheMaxMb = ref<AudioCacheLimitMb>(DEFAULTS.audioCacheMaxMb);
-  const updateMirrorMode = ref<UpdateMirrorMode>(DEFAULTS.updateMirrorMode);
-  const updateChannel = ref<UpdateChannel>(DEFAULTS.updateChannel);
-  const updateChannelExplicit = ref<boolean>(false);
-  const customUpdateMirror = ref<string>(DEFAULTS.customUpdateMirror);
 
   const systemPrefersDark = ref<boolean>(
     typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches,
@@ -890,24 +861,7 @@ export const useSettingsStore = defineStore('settings', () => {
     desktopLyricsShowInApp.value = saved.desktopLyricsShowInApp ?? DEFAULTS.desktopLyricsShowInApp;
     landscapeDefaultMode.value = sanitizeLandscapeMode(saved.landscapeDefaultMode);
     hapticsEnabled.value = typeof saved.hapticsEnabled === 'boolean' ? saved.hapticsEnabled : DEFAULTS.hapticsEnabled;
-    autoCheckUpdate.value = saved.autoCheckUpdate ?? DEFAULTS.autoCheckUpdate;
     audioCacheMaxMb.value = sanitizeAudioCacheLimitMb(saved.audioCacheMaxMb);
-    updateMirrorMode.value = sanitizeMirrorMode(saved.updateMirrorMode);
-    const hasExplicitChannel = saved.updateChannelExplicit === true;
-    updateChannelExplicit.value = hasExplicitChannel;
-    if (hasExplicitChannel) {
-      updateChannel.value = sanitizeUpdateChannel(saved.updateChannel);
-    } else if (saved.updateChannel === 'beta') {
-      updateChannel.value = 'beta';
-    } else {
-      const launchFlags = await echoSystem.getLaunchFlags().catch(() => null);
-      const runningVersion = launchFlags?.versionName || '';
-      updateChannel.value =
-        runningVersion && resolveDefaultUpdateChannelForVersion(runningVersion) === 'beta'
-          ? 'beta'
-          : sanitizeUpdateChannel(saved.updateChannel);
-    }
-    customUpdateMirror.value = typeof saved.customUpdateMirror === 'string' ? saved.customUpdateMirror.trim() : '';
     desktopAmbientTint.value =
       typeof saved.desktopAmbientTint === 'boolean' ? saved.desktopAmbientTint : (DEFAULTS.desktopAmbientTint ?? true);
     desktopCloseToTray.value =
@@ -1025,16 +979,6 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   watch(
-    updateChannel,
-    () => {
-      if (hydrated) {
-        updateChannelExplicit.value = true;
-      }
-    },
-    { flush: 'sync' },
-  );
-
-  watch(
     [
       appearance,
       accentMode,
@@ -1083,11 +1027,7 @@ export const useSettingsStore = defineStore('settings', () => {
       desktopLyricsShowInApp,
       landscapeDefaultMode,
       hapticsEnabled,
-      autoCheckUpdate,
       audioCacheMaxMb,
-      updateMirrorMode,
-      updateChannel,
-      customUpdateMirror,
       desktopUiScale,
       desktopDoubleClickMode,
       desktopShowTitlebarFullscreen,
@@ -1211,12 +1151,7 @@ export const useSettingsStore = defineStore('settings', () => {
       desktopLyricsShowInApp: desktopLyricsShowInApp.value,
       landscapeDefaultMode: landscapeDefaultMode.value,
       hapticsEnabled: hapticsEnabled.value,
-      autoCheckUpdate: autoCheckUpdate.value,
       audioCacheMaxMb: sanitizeAudioCacheLimitMb(audioCacheMaxMb.value),
-      updateMirrorMode: updateMirrorMode.value,
-      updateChannel: updateChannel.value,
-      updateChannelExplicit: updateChannelExplicit.value,
-      customUpdateMirror: customUpdateMirror.value.trim(),
       desktopAmbientTint: desktopAmbientTint.value,
       desktopCloseToTray: desktopCloseToTray.value,
       desktopUiScale: sanitizeDesktopUiScale(desktopUiScale.value),
@@ -1393,16 +1328,9 @@ export const useSettingsStore = defineStore('settings', () => {
       landscapeDefaultMode.value = sanitizeLandscapeMode(saved.landscapeDefaultMode);
     }
     if (typeof saved.hapticsEnabled === 'boolean') hapticsEnabled.value = saved.hapticsEnabled;
-    if (typeof saved.autoCheckUpdate === 'boolean') autoCheckUpdate.value = saved.autoCheckUpdate;
     if (saved.audioCacheMaxMb !== undefined) {
       audioCacheMaxMb.value = sanitizeAudioCacheLimitMb(saved.audioCacheMaxMb);
     }
-    if (saved.updateMirrorMode !== undefined) updateMirrorMode.value = sanitizeMirrorMode(saved.updateMirrorMode);
-    if (saved.updateChannel !== undefined) {
-      updateChannel.value = sanitizeUpdateChannel(saved.updateChannel);
-      updateChannelExplicit.value = true;
-    }
-    if (typeof saved.customUpdateMirror === 'string') customUpdateMirror.value = saved.customUpdateMirror.trim();
     if (typeof saved.connectAllowControlled === 'boolean') {
       connectAllowControlled.value = saved.connectAllowControlled;
     }
@@ -1641,11 +1569,7 @@ export const useSettingsStore = defineStore('settings', () => {
     desktopLyricsShowInApp,
     landscapeDefaultMode,
     hapticsEnabled,
-    autoCheckUpdate,
     audioCacheMaxMb,
-    updateMirrorMode,
-    updateChannel,
-    customUpdateMirror,
     desktopAmbientTint,
     desktopCloseToTray,
     desktopUiScale,

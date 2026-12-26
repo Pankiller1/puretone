@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { pluginRuntime } from '@/services/plugins/pluginRuntime';
 import { computeUtf8Sha256Hex, validatePluginManifest } from '@/services/plugins/registryClient';
 import { useSettingsStore } from '@/stores/settings';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 
 function createMemoryStorage(): Storage {
   const map = new Map<string, string>();

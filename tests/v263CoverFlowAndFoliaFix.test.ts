@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { zhCN, zhTW, enUS } from '@/i18n/messages';
 import { pluginRuntime } from '@/services/plugins/pluginRuntime';
 import { computeUtf8Sha256Hex, validatePluginManifest } from '@/services/plugins/registryClient';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 import { useUiStore } from '@/stores/ui';
 import { computeCoverFlowCanvasCard, hitTestCoverFlowCanvasCard } from '@/utils/heroMorph';
 import { getTargetLineAlpha } from '@/utils/lyricCanvasEngine';

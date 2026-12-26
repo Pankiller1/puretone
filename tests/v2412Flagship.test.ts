@@ -7,11 +7,8 @@ import {
   formatVerifiedQualityTag,
   buildAudioCacheKey,
 } from '@/services/playback/urlResolver';
-import {
-  buildApkDownloadCandidates,
-  FALLBACK_APP_VERSION,
-  normalizeMirrorPrefix,
-} from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
+import { normalizeMirrorPrefix } from '@/utils/githubMirrors';
 import { buildPureToneBackupJson, parsePureToneBackupJson } from '@/services/backup/backupService';
 import { useSettingsStore } from '@/stores/settings';
 import { enUS, zhCN, zhTW } from '@/i18n/messages';
@@ -117,28 +114,10 @@ describe('v2.4.12 Full-Stack Security, Privacy & Open-Source Compliance Hardenin
     expect(snap.enableConceptTasks).toBeUndefined();
   });
 
-  it('enforces HTTPS-only update mirrors and mandatory SHA-256 on non-GitHub mirrors', () => {
+  it('enforces HTTPS-only GitHub mirrors', () => {
     expect(normalizeMirrorPrefix('http://insecure.mirror.example')).toBe('');
     expect(normalizeMirrorPrefix('https://secure.mirror.example')).toBe('https://secure.mirror.example/');
 
-    const apkUrl = 'https://github.com/xhd2005/puretone/releases/download/v2.4.12/MELUNE-v2.4.12-release.apk';
-    // Missing SHA-256 with requireSha256ForMirrors: true -> ONLY official GitHub direct allowed
-    const noSha = buildApkDownloadCandidates(apkUrl, 'auto', 'https://custom.mirror.example/', {
-      requireSha256ForMirrors: true,
-    });
-    expect(noSha).toHaveLength(1);
-    expect(noSha[0].url).toBe(apkUrl);
-
-    // Valid 64-char SHA-256 -> mirrors safely unlocked
-    const withSha = buildApkDownloadCandidates(apkUrl, 'auto', 'https://custom.mirror.example/', {
-      apkSha256: 'a'.repeat(64),
-      requireSha256ForMirrors: true,
-    });
-    expect(withSha.length).toBeGreaterThan(2);
-    expect(withSha[0].url).toBe(`https://custom.mirror.example/${apkUrl}`);
-
-    // Cleartext http:// APK URL is always rejected
-    expect(buildApkDownloadCandidates('http://github.com/a.apk', 'auto')).toHaveLength(0);
   });
 
   it('exports MELUNE backup format while remaining 100% compatible with legacy PureTone backups', () => {
@@ -172,7 +151,6 @@ describe('v2.4.12 Full-Stack Security, Privacy & Open-Source Compliance Hardenin
     expect(netSec).toContain('kugou.com');
 
     const filePaths = read('android/app/src/main/res/xml/file_paths.xml');
-    expect(filePaths).toContain('path="updates/"');
     expect(filePaths).toContain('path="share/"');
     expect(filePaths).not.toContain('path="."');
 
@@ -191,9 +169,6 @@ describe('v2.4.12 Full-Stack Security, Privacy & Open-Source Compliance Hardenin
     expect(lyricsVue).not.toContain('display: inline-block');
 
     const settingsVue = read('src/components/SettingsTabPanel.vue');
-    expect(settingsVue).toContain('data-settings-update');
-    expect(settingsVue).toContain('data-settings-about');
-    expect(settingsVue).toContain('data-brand-philosophy');
     expect(settingsVue).not.toContain(':global(.dark)');
 
     const audioSheetVue = read('src/components/AudioEffectSheet.vue');
@@ -203,17 +178,8 @@ describe('v2.4.12 Full-Stack Security, Privacy & Open-Source Compliance Hardenin
   it('ships complete v2.4.12 i18n keys across zh-CN, zh-TW, and en', () => {
     const keys = [
       'settings.qualityHigh',
-      'settings.groupUpdate',
-      'settings.groupAbout',
-      'settings.updateStatusLatest',
-      'settings.updateStatusNew',
       'audio.sheetTitle',
       'audio.sheetSub',
-      'about.authorShortBio',
-      'about.philosophyToggle',
-      'about.philosophyHint',
-      'about.repoTitle',
-      'about.disclaimerShort',
       'compliance.declineExit',
       'np.landscapeSplit',
       'np.landscapeVinyl',

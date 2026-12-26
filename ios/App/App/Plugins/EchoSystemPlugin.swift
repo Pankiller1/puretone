@@ -63,8 +63,6 @@ public class EchoSystemPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         CAPPluginMethod(name: "getDeviceRomInfo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openOemBackgroundSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openExternalUrl", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "downloadAndInstallApk", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "cancelUpdateDownload", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "copyToClipboard", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "isWeChatInstalled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "launchKugouWithQr", returnType: CAPPluginReturnPromise),
@@ -1153,19 +1151,6 @@ public class EchoSystemPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
                 call.resolve(["opened": ok])
             }
         }
-    }
-
-    @objc func downloadAndInstallApk(_ call: CAPPluginCall) {
-        if let raw = call.getString("url"), let url = URL(string: raw) {
-            DispatchQueue.main.async {
-                UIApplication.shared.open(url)
-            }
-        }
-        call.resolve(["started": false, "message": "iOS 请在 Safari 中下载最新 .ipa 并通过 TrollStore / AltStore / SideStore 安装"])
-    }
-
-    @objc func cancelUpdateDownload(_ call: CAPPluginCall) {
-        call.resolve(["cancelled": false])
     }
 
     @objc func copyToClipboard(_ call: CAPPluginCall) {

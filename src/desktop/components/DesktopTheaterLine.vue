@@ -1,14 +1,21 @@
 <script setup lang="ts">
-import { computed, ref, watch, watchEffect } from 'vue';
+import { computed, onUnmounted, ref, watch, watchEffect } from 'vue';
 import { useSettingsStore } from '@/stores/settings';
 import type { CoverPalette } from '@/types/music';
 import type { SoloLyricState } from '@/utils/soloLyrics';
 import { resolveLyricFontStack, resolveLyricHighlightRgb } from '@/utils/lyricCanvasEngine';
 import { getTheaterPigments, getTheaterPlacement } from '@/utils/theaterStage';
 import { createSprayPainter, paintTheaterWash } from '@/utils/theaterInk';
+import { prepareTheaterGlyphs, theaterGlyphOpacity, type TheaterGlyph } from '@/utils/theaterLyrics';
 
-const props = defineProps<{ line: SoloLyricState; songKey: string; palette: CoverPalette }>();
+const props = defineProps<{ line: SoloLyricState; songKey: string; palette: CoverPalette; positionMs: number }>();
 const settings = useSettingsStore();
+const reduced = typeof window !== 'undefined' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+const reduceMotion = ref(reduced?.matches ?? false);
+const syncMotion = () => { reduceMotion.value = !!reduced?.matches; };
+reduced?.addEventListener('change', syncMotion);
+onUnmounted(() => reduced?.removeEventListener('change', syncMotion));
+const motion = computed(() => settings.desktopImmersiveMotion && !reduceMotion.value);
 const wash = ref<HTMLCanvasElement | null>(null);
 const spray = ref<HTMLCanvasElement | null>(null);
 const placement = computed(() => getTheaterPlacement(props.songKey, props.line.lineIndex, props.line.text));
@@ -20,14 +27,14 @@ const burstMs = computed(() => Math.min(680, props.line.durationMs * 0.54));
 let burstStart: number | undefined;
 
 watch(
-  [wash, spray, () => placement.value.seed, () => pigments.value.join(''), () => settings.desktopImmersiveMotion],
-  ([stain, flecks, seed, , motion], _, onCleanup) => {
+  [wash, spray, () => placement.value.seed, () => pigments.value.join(''), motion],
+  ([stain, flecks, seed, , animate], _, onCleanup) => {
     const ctx = stain?.getContext('2d');
     const particles = flecks?.getContext('2d');
     if (!ctx || !particles) return;
     paintTheaterWash(ctx, seed, pigments.value);
     const paint = createSprayPainter(particles, seed, pigments.value);
-    if (!motion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!animate) {
       paint(1);
       return;
     }
@@ -43,9 +50,15 @@ watch(
   },
 );
 
+const glyphs = computed(() => prepareTheaterGlyphs(props.line));
+function glyphOpacity(glyph?: TheaterGlyph) {
+  return motion.value && glyph ? theaterGlyphOpacity(glyph, props.positionMs) : 1;
+}
+
 const font = computed(() => settings.lyricFontFamily === 'system'
   ? '"Baskerville", "Palatino Linotype", "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", "Songti SC", "Source Han Serif SC", serif'
   : resolveLyricFontStack(settings.lyricFontFamily));
+
 const widthEm = ref(0);
 watchEffect(() => {
   const ctx = wash.value?.getContext('2d');
@@ -79,7 +92,6 @@ const style = computed(() => ({
   '--tilt': `${placement.value.rotationDeg}deg`,
   '--direction': `${placement.value.throwDeg}deg`,
   '--burst': `${burstMs.value}ms`,
-  '--reveal': `${Math.min(290, props.line.durationMs * 0.32)}ms`,
   textAlign: settings.lyricAlign === 'left' ? 'left' : 'center',
 } as const));
 </script>
@@ -87,7 +99,7 @@ const style = computed(() => ({
 <template>
   <div
     class="dt-theater-lyric"
-    :class="{ 'is-still': !settings.desktopImmersiveMotion }"
+    :class="{ 'is-still': !motion }"
     :style="style"
     data-stage-theater-lyric
   >
@@ -97,10 +109,23 @@ const style = computed(() => ({
         <canvas ref="wash" class="dt-theater-wash" width="1152" height="672" />
       </div>
       <div class="copy">
-        <div class="dt-theater-text" :style="typeStyle" dir="auto">{{ line.text }}</div>
+        <div class="dt-theater-text" :style="typeStyle" dir="auto">
+          <template v-if="motion">
+            <span class="sr-only">{{ line.text }}</span>
+            <span aria-hidden="true" data-stage-theater-glyphs>
+              <span
+                v-for="(glyph, i) in glyphs"
+                :key="i"
+                :style="{ opacity: glyphOpacity(glyph) }"
+              >{{ glyph.text }}</span>
+            </span>
+          </template>
+          <template v-else>{{ line.text }}</template>
+        </div>
         <div
           v-if="settings.showTranslation && line.translation"
           class="dt-theater-translation"
+          :style="{ opacity: glyphOpacity(glyphs[0]) }"
           data-stage-theater-translation
           dir="auto"
         >
@@ -169,7 +194,6 @@ const style = computed(() => ({
 
 .dt-theater-text {
   font-weight: 500;
-  animation: ink-reveal var(--reveal) 35ms ease-out both;
 }
 
 .dt-theater-translation {
@@ -179,13 +203,6 @@ const style = computed(() => ({
   line-height: 1.5;
   letter-spacing: 0.045em;
   color: rgba(255, 248, 232, 0.91);
-  animation: ink-reveal var(--reveal) 85ms ease-out both;
-}
-
-@keyframes ink-reveal {
-  0% { opacity: 0; transform: translateY(0.14em) scale(0.86); }
-  60% { opacity: 1; transform: translateY(-0.015em) scale(1.025); }
-  100% { transform: translateY(0) scale(1); }
 }
 
 .is-still * { animation: none; }

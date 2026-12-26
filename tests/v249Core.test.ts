@@ -14,7 +14,7 @@ import {
   writeDailyRecommendSnapshot,
   writePlaylistSnapshot,
 } from '@/services/playback/playlistSnapshotCache';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 import { zhCN, zhTW, enUS } from '@/i18n/messages';
 
 vi.mock('@/native/echoPlayer', () => ({

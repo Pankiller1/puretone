@@ -104,15 +104,13 @@ describe('v2.8.3-beta.6 Multi-Form-Factor & PC Dock Popover Polish', () => {
     expect(readSrc('src/views/RankDetailView.vue')).toContain('md:flex md:items-end');
   });
 
-  it('unifies official PureToneMark & MeluneBrandAboutCard across TV and Car with zero WebView-unsafe CSS', () => {
+  it('unifies official PureToneMark across TV and Car with zero WebView-unsafe CSS', () => {
     const tvShell = readSrc('src/tv/TvShell.vue');
     const tvKtv = readSrc('src/tv/TvNowPlayingStage.vue');
     const carShell = readSrc('src/car/CarShell.vue');
-    const brandCard = readSrc('src/components/MeluneBrandAboutCard.vue');
 
     expect(tvShell).toContain('<PureToneMark');
     expect(tvShell).not.toContain('tv-brand-mark');
-    expect(tvShell).toContain('<MeluneBrandAboutCard variant="tv" />');
     expect(tvShell).toContain('data-tv-new-songs');
     expect(tvShell).toContain('data-tv-recent-plays');
     expect(tvShell).toContain('data-tv-settings-page');
@@ -122,15 +120,11 @@ describe('v2.8.3-beta.6 Multi-Form-Factor & PC Dock Popover Polish', () => {
     expect(tvKtv).toContain('data-tv-ktv-font-btn');
 
     expect(carShell).toContain('<PureToneMark');
-    expect(carShell).toContain('<MeluneBrandAboutCard variant="car" />');
     expect(carShell).toContain('data-car-inline-lyrics-header');
     expect(carShell).toContain('data-car-local-folders');
     expect(carShell).toContain('data-car-charts-grid');
 
-    expect(brandCard).toContain('HaydenXue');
-    expect(brandCard).toContain('GPL-3.0');
-
-    // Android WebView CSS Guard across TV + Car + BrandCard styles
+    // Android WebView CSS Guard across TV + Car styles
     for (const cssPath of ['src/tv/tv-stage.css', 'src/car/car-cockpit.css']) {
       const css = readSrc(cssPath);
       expect(css).not.toMatch(/\.dark\s+\*/);

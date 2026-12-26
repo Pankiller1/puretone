@@ -94,7 +94,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicReference
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -222,14 +221,10 @@ class EchoSystemPlugin : Plugin() {
     private var orientationCurtainView: FluidTransitionCurtainView? = null
     private var curtainAutoDismissRunnable: Runnable? = null
     private var pendingOrientationResolver: (() -> Unit)? = null
-    private val updateExecutor = Executors.newSingleThreadExecutor()
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private val downloadExecutor = Executors.newFixedThreadPool(4)
     private val activeDownloadCalls = ConcurrentHashMap<String, okhttp3.Call>()
     private val cancelledDownloadIds = ConcurrentHashMap.newKeySet<String>()
-    private val updateDownloadInProgress = AtomicBoolean(false)
-    private val updateDownloadCancelled = AtomicBoolean(false)
-    private val activeUpdateCall = AtomicReference<okhttp3.Call?>(null)
     private val lanDiscoveryExecutor = Executors.newSingleThreadExecutor()
     private val lanHttpExecutor = Executors.newFixedThreadPool(2)
     private val lanDiscoveryRunning = AtomicBoolean(false)
@@ -247,7 +242,7 @@ class EchoSystemPlugin : Plugin() {
             } catch (_: Exception) {}
         }.also { lanHostServer = it }
     }
-    private val updateHttpClient = OkHttpClient.Builder()
+    private val mediaHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(35, TimeUnit.SECONDS)
         .followRedirects(true)
@@ -322,7 +317,6 @@ class EchoSystemPlugin : Plugin() {
         lanMulticastLock = null
         lanDiscoveryExecutor.shutdownNow()
         lanHttpExecutor.shutdownNow()
-        updateExecutor.shutdownNow()
         ioExecutor.shutdownNow()
         if (::dbHelper.isInitialized) {
             try {
@@ -2247,246 +2241,6 @@ class EchoSystemPlugin : Plugin() {
         }
     }
 
-    @PluginMethod
-    fun cancelUpdateDownload(call: PluginCall) {
-        updateDownloadCancelled.set(true)
-        try {
-            activeUpdateCall.getAndSet(null)?.cancel()
-        } catch (_: Exception) {
-        }
-        call.resolve(JSObject().put("cancelled", true))
-    }
-
-    @PluginMethod
-    fun downloadAndInstallApk(call: PluginCall) {
-        val expectedSha256 = call.getString("expectedSha256")?.trim()?.lowercase().orEmpty()
-        val expectedSizeBytes = (call.getData().optLong("expectedSizeBytes", 0L)).coerceAtLeast(0L)
-        val candidateList = mutableListOf<Pair<String, String>>()
-        val rawCandidates = call.getArray("candidates")
-        if (rawCandidates != null) {
-            for (i in 0 until rawCandidates.length()) {
-                val obj = rawCandidates.optJSONObject(i) ?: continue
-                val u = obj.optString("url", "").trim()
-                val lbl = obj.optString("label", "").trim().ifEmpty { "线路 ${i + 1}" }
-                if (isUpdateCandidateAllowed(u, expectedSha256)) {
-                    candidateList.add(u to lbl)
-                }
-            }
-        }
-        val fallbackUrl = call.getString("url")?.trim() ?: ""
-        if (candidateList.isEmpty() && isUpdateCandidateAllowed(fallbackUrl, expectedSha256)) {
-            candidateList.add(fallbackUrl to "GitHub")
-        }
-        if (candidateList.isEmpty()) {
-            call.resolve(
-                JSObject()
-                    .put("started", false)
-                    .put("message", "更新地址须为 HTTPS，且非 GitHub 镜像须具备有效 SHA-256 完整性校验"),
-            )
-            return
-        }
-        val rawName = call.getString("fileName")?.trim().orEmpty()
-        val safeName = if (rawName.endsWith(".apk", ignoreCase = true)) {
-            rawName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-        } else {
-            "MELUNE-update.apk"
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-            try {
-                val permIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-                    data = Uri.parse("package:${context.packageName}")
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(permIntent)
-            } catch (_: Exception) {
-                // ignore
-            }
-            call.resolve(
-                JSObject()
-                    .put("started", false)
-                    .put("needsInstallPermission", true)
-                    .put("message", "请先开启「允许安装未知应用」，返回后再点击立即安装"),
-            )
-            return
-        }
-
-        if (!updateDownloadInProgress.compareAndSet(false, true)) {
-            call.resolve(
-                JSObject()
-                    .put("started", false)
-                    .put("message", "更新包正在下载中，请稍候"),
-            )
-            return
-        }
-
-        updateDownloadCancelled.set(false)
-        call.resolve(JSObject().put("started", true).put("needsInstallPermission", false))
-
-        updateExecutor.execute {
-            val updatesDir = File(context.cacheDir, "updates")
-            if (!updatesDir.exists()) updatesDir.mkdirs()
-            val apkFile = File(updatesDir, safeName)
-            var lastError = "所有更新线路均暂不可达，请稍后重试或点击浏览器加速下载"
-
-            try {
-                for ((idx, pair) in candidateList.withIndex()) {
-                    if (updateDownloadCancelled.get()) break
-                    val (targetUrl, nodeLabel) = pair
-                    if (apkFile.exists()) apkFile.delete()
-                    notifyUpdateProgress(0L, expectedSizeBytes, if (idx == 0) 2 else 4, false, nodeLabel, null)
-
-                    try {
-                        val req = Request.Builder()
-                            .url(targetUrl)
-                            .header("User-Agent", "MELUNE-Android/${BuildConfig.VERSION_NAME}")
-                            .header("Accept-Encoding", "identity")
-                            .build()
-                        val httpCall = updateHttpClient.newCall(req)
-                        activeUpdateCall.set(httpCall)
-                        val downloadedOk = httpCall.execute().use { res ->
-                            if (!res.isSuccessful) {
-                                lastError = "$nodeLabel 失败（HTTP ${res.code}）"
-                                return@use false
-                            }
-                            val body = res.body ?: run {
-                                lastError = "$nodeLabel 响应为空"
-                                return@use false
-                            }
-                            val contentLen = body.contentLength().coerceAtLeast(0L)
-                            val total = if (contentLen > 0L) contentLen else expectedSizeBytes
-                            var downloaded = 0L
-                            var lastEmit = 0L
-                            val startedAt = System.currentTimeMillis()
-                            val buf = ByteArray(16 * 1024)
-                            val headerBytes = ByteArray(4)
-                            var headerRead = 0
-                            val shaDigest = MessageDigest.getInstance("SHA-256")
-                            notifyUpdateProgress(0L, total, 2, false, nodeLabel, null)
-
-                            body.byteStream().use { input ->
-                                FileOutputStream(apkFile).use { out ->
-                                    while (true) {
-                                        if (updateDownloadCancelled.get()) {
-                                            return@use false
-                                        }
-                                        val read = input.read(buf)
-                                        if (read == -1) break
-                                        if (headerRead < 4) {
-                                            val copyLen = minOf(read, 4 - headerRead)
-                                            System.arraycopy(buf, 0, headerBytes, headerRead, copyLen)
-                                            headerRead += copyLen
-                                            if (headerRead == 4 && !isValidApkHeader(headerBytes)) {
-                                                lastError = "$nodeLabel 返回非 APK 内容，正在切换线路"
-                                                return@use false
-                                            }
-                                        }
-                                        out.write(buf, 0, read)
-                                        shaDigest.update(buf, 0, read)
-                                        downloaded += read
-                                        val now = System.currentTimeMillis()
-                                        if (now - lastEmit >= 150L) {
-                                            lastEmit = now
-                                            val elapsedMs = (now - startedAt).coerceAtLeast(1L)
-                                            val speedBps = (downloaded * 1000L) / elapsedMs
-                                            val pct = if (total > 0L) {
-                                                ((downloaded * 100L) / total).toInt().coerceIn(2, 99)
-                                            } else {
-                                                minOf(92, 6 + (downloaded / (512L * 1024L)).toInt())
-                                            }
-                                            notifyUpdateProgress(downloaded, total, pct, false, nodeLabel, null, speedBps, false)
-                                        }
-                                    }
-                                    out.flush()
-                                }
-                            }
-
-                            if (updateDownloadCancelled.get()) {
-                                return@use false
-                            }
-                            if (headerRead < 4 || !isValidApkHeader(headerBytes) || downloaded < 1024L * 100L) {
-                                lastError = "$nodeLabel 安装包不完整，正在切换线路"
-                                return@use false
-                            }
-                            if (isValidSha256Hex(expectedSha256)) {
-                                val actualSha = shaDigest.digest().joinToString("") { "%02x".format(it) }
-                                if (!actualSha.equals(expectedSha256, ignoreCase = true)) {
-                                    lastError = "$nodeLabel 完整性校验失败，正在切换安全线路"
-                                    return@use false
-                                }
-                            }
-
-                            val elapsedMs = (System.currentTimeMillis() - startedAt).coerceAtLeast(1L)
-                            val finalSpeed = (downloaded * 1000L) / elapsedMs
-                            notifyUpdateProgress(downloaded, total.coerceAtLeast(downloaded), 100, true, nodeLabel, null, finalSpeed, false)
-                            true
-                        }
-
-                        if (updateDownloadCancelled.get()) {
-                            if (apkFile.exists()) apkFile.delete()
-                            notifyUpdateProgress(0L, expectedSizeBytes, 0, false, nodeLabel, null, 0L, true)
-                            return@execute
-                        }
-
-                        if (downloadedOk) {
-                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
-                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                                setDataAndType(uri, "application/vnd.android.package-archive")
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            context.startActivity(installIntent)
-                            return@execute
-                        }
-                    } catch (e: Exception) {
-                        if (updateDownloadCancelled.get()) {
-                            if (apkFile.exists()) apkFile.delete()
-                            notifyUpdateProgress(0L, expectedSizeBytes, 0, false, nodeLabel, null, 0L, true)
-                            return@execute
-                        }
-                        lastError = "$nodeLabel 连接失败：${e.message ?: "超时"}"
-                    } finally {
-                        activeUpdateCall.set(null)
-                        if (!apkFile.exists() || apkFile.length() < 1024L * 100L || updateDownloadCancelled.get()) {
-                            apkFile.delete()
-                        }
-                    }
-                }
-
-                if (apkFile.exists()) apkFile.delete()
-                if (updateDownloadCancelled.get()) {
-                    notifyUpdateProgress(0L, expectedSizeBytes, 0, false, null, null, 0L, true)
-                } else {
-                    notifyUpdateProgress(0L, 0L, 0, false, null, lastError, 0L, false)
-                }
-            } finally {
-                activeUpdateCall.set(null)
-                updateDownloadInProgress.set(false)
-            }
-        }
-    }
-
-    private fun notifyUpdateProgress(
-        downloadedBytes: Long,
-        totalBytes: Long,
-        percent: Int,
-        done: Boolean,
-        sourceLabel: String?,
-        error: String?,
-        speedBytesPerSec: Long = 0L,
-        cancelled: Boolean = false,
-    ) {
-        val obj = JSObject()
-            .put("downloadedBytes", downloadedBytes)
-            .put("totalBytes", totalBytes)
-            .put("percent", percent)
-            .put("done", done)
-            .put("speedBytesPerSec", speedBytesPerSec)
-            .put("cancelled", cancelled)
-        if (!sourceLabel.isNullOrBlank()) obj.put("sourceLabel", sourceLabel)
-        if (!error.isNullOrBlank()) obj.put("error", error)
-        notifyListeners("updateDownloadProgress", obj)
-    }
-
     private fun cleanupLegacyNotificationChannels() {
         try {
             val intent = Intent().setComponent(
@@ -2877,7 +2631,7 @@ class EchoSystemPlugin : Plugin() {
                     if (!v.isNullOrBlank()) reqBuilder.header(key, v)
                 }
 
-                val httpCall = updateHttpClient.newCall(reqBuilder.build())
+                val httpCall = mediaHttpClient.newCall(reqBuilder.build())
                 activeDownloadCalls[taskId] = httpCall
 
                 var receivedBytes = 0L
@@ -3002,7 +2756,7 @@ class EchoSystemPlugin : Plugin() {
     private fun fetchCoverBytesCapped(coverUrl: String, maxBytes: Int): ByteArray? {
         return try {
             val req = Request.Builder().url(coverUrl).header("User-Agent", DOWNLOAD_UA).build()
-            updateHttpClient.newCall(req).execute().use { res ->
+            mediaHttpClient.newCall(req).execute().use { res ->
                 if (!res.isSuccessful) return null
                 val body = res.body ?: return null
                 val stream = body.byteStream()
@@ -3946,7 +3700,6 @@ class EchoSystemPlugin : Plugin() {
         private const val LEGACY_REMINDER_NOTIFICATION_ID = 202611
         private const val LEGACY_ISLAND_NOTIFICATION_ID = 4118
         private const val LEGACY_REMINDER_ALARM_REQ_CODE = 202613
-        private val SHA256_REGEX = Regex("^[0-9a-fA-F]{64}$")
 
         @Volatile
         private var instance: EchoSystemPlugin? = null
@@ -4062,48 +3815,6 @@ class EchoSystemPlugin : Plugin() {
         fun isSensitiveKvKey(key: String): Boolean {
             val clean = key.trim()
             return clean == "accounts.v1" || clean.startsWith("accounts.")
-        }
-
-        fun isValidSha256Hex(sha: String?): Boolean {
-            val clean = sha?.trim().orEmpty()
-            return SHA256_REGEX.matches(clean)
-        }
-
-        fun isOfficialGithubApkHost(host: String?): Boolean {
-            val h = host?.trim()?.lowercase().orEmpty()
-            return h == "github.com" ||
-                h.endsWith(".github.com") ||
-                h == "objects.githubusercontent.com" ||
-                h == "release-assets.githubusercontent.com"
-        }
-
-        /**
-         * Enforces strict APK update download security:
-         * 1. Cleartext HTTP is NEVER permitted for APK updates.
-         * 2. Non-GitHub mirrors/proxies MUST carry a valid 64-char SHA-256 checksum to prevent MITM tampering.
-         */
-        fun isUpdateCandidateAllowed(url: String?, expectedSha256: String?): Boolean {
-            val clean = url?.trim().orEmpty()
-            if (!clean.startsWith("https://", ignoreCase = true)) return false
-            val host = try {
-                URI(clean).host?.lowercase().orEmpty()
-            } catch (_: Exception) {
-                return false
-            }
-            if (host.isEmpty()) return false
-            if (isOfficialGithubApkHost(host)) return true
-            return isValidSha256Hex(expectedSha256)
-        }
-
-        /**
-         * Validates standard ZIP/APK magic header (PK\x03\x04) to reject HTML proxy error pages.
-         */
-        fun isValidApkHeader(header: ByteArray): Boolean {
-            return header.size >= 4 &&
-                header[0] == 0x50.toByte() &&
-                header[1] == 0x4B.toByte() &&
-                header[2] == 0x03.toByte() &&
-                header[3] == 0x04.toByte()
         }
 
         fun sha256Hex(data: ByteArray): String {

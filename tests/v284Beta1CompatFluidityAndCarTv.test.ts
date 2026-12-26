@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse, compileScript, compileTemplate } from 'vue/compiler-sfc';
 import { computeEffectiveCarUiScale, sanitizeCarUiScale } from '@/stores/settings';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 import { legacyWebViewCssPlugin } from '../scripts/legacyWebViewCssPlugin';
 
 const ROOT = path.resolve(__dirname, '..');
@@ -118,11 +118,9 @@ describe('v2.8.4-beta.1 — Low-Android 32-Bit Compat, Car 2.5K/BYD/Inline Lyric
     expect(carVue).toContain('isNarrowSplitPane');
     expect(carVue).toContain('isUltraWideCockpit');
 
-    // Theme Accent + Stable/Beta Update Channel + Check Updates + Background Keepalive in Car Settings
+    // Theme Accent + Background Keepalive in Car Settings
     expect(carVue).toContain('carAccentChoices');
     expect(carVue).toContain('settings.accentMode');
-    expect(carVue).toContain('updateChannel');
-    expect(carVue).toContain('checkCarUpdateNow');
     expect(carVue).toContain('ignoreBriefAudioFocusLoss');
 
     // Row clipping fix + narrow split-screen CSS
@@ -152,7 +150,6 @@ describe('v2.8.4-beta.1 — Low-Android 32-Bit Compat, Car 2.5K/BYD/Inline Lyric
     expect(tvVue).toContain('isBlockedByGlobalModal');
     expect(tvVue).toContain('tvAccentChoices');
     expect(tvVue).toContain('settings.accentMode');
-    expect(tvVue).toContain('checkTvUpdateNow');
     expect(tvVue).toContain('ignoreBriefAudioFocusLoss');
     expect(tvVue).toContain('tvClockText');
 

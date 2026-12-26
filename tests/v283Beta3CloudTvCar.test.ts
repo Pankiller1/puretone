@@ -12,7 +12,7 @@ import { findNextSpatialCandidate, toSpatialRect } from '@/tv/useSpatialNav';
 import { resolveActiveShellMode, sanitizeUiFormFactorMode } from '@/platform/runtime';
 import { resolvePlayableStream, clearCachedResolvedStream } from '@/services/playback/urlResolver';
 import { groupKugouLoginDevices, kugouApi, parseKugouLoginDevicesResponse } from '@/services/kugou/kugouEngine';
-import { compareSemver, FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { compareSemver, FALLBACK_APP_VERSION } from '@/utils/appVersion';
 
 const ROOT = path.resolve(__dirname, '..');
 

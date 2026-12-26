@@ -3,19 +3,10 @@ import path from 'node:path';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAccountsStore, VERIFICATION_CANCEL_COOLDOWN_MS } from '@/stores/accounts';
-import { resolveDefaultUpdateChannelForVersion, useSettingsStore } from '@/stores/settings';
 import { resolveKugouRouteSourceLabel } from '@/services/kugou/kugouEngine';
-import {
-  DEFAULT_IOS_ALTSTORE_SOURCE_URL,
-  detectDesktopMacHostArch,
-  normalizeDesktopMacArch,
-  parseLatestManifestJson,
-} from '@/services/update/updateService';
-import { echoSystem } from '@/native/echoSystem';
-
 const readText = (relPath: string) => fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
 
-describe('v2.8.5 Risk-Control Verification & Cross-Platform Updater Integrity', () => {
+describe('v2.8.5 Risk-Control Verification', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.restoreAllMocks();
@@ -86,146 +77,7 @@ describe('v2.8.5 Risk-Control Verification & Cross-Platform Updater Integrity', 
     expect(await p3).toBe(true);
   });
 
-  it('eliminates hardcoded Windows platform in DesktopSettingsView and separates macOS arm64 vs x64 cleanly', async () => {
-    const settingsViewSrc = readText('src/desktop/views/DesktopSettingsView.vue');
-    expect(settingsViewSrc).toContain('platform: resolveUpdatePlatform()');
-    expect(settingsViewSrc).not.toContain("platform: 'desktop'");
-
-    const macManifest = JSON.stringify({
-      version: '2.8.5-beta.3',
-      tag: 'macos-v2.8.5-beta.3',
-      platform: 'macos',
-      channel: 'beta',
-      prerelease: true,
-      arm64FileName: 'MELUNE-v2.8.5-beta.3-macOS-arm64.dmg',
-      arm64SizeBytes: 6900000,
-      arm64Sha256: 'a'.repeat(64),
-      arm64DownloadUrl: 'https://github.com/HaydenXue/puretone/releases/download/macos-v2.8.5-beta.3/MELUNE-v2.8.5-beta.3-macOS-arm64.dmg',
-      x64FileName: 'MELUNE-v2.8.5-beta.3-macOS-x64.dmg',
-      x64SizeBytes: 7500000,
-      x64Sha256: 'b'.repeat(64),
-      x64DownloadUrl: 'https://github.com/HaydenXue/puretone/releases/download/macos-v2.8.5-beta.3/MELUNE-v2.8.5-beta.3-macOS-x64.dmg',
-    });
-
-    const parsedArm = parseLatestManifestJson(macManifest, 'macos', { preferredArch: 'arm64' });
-    expect(parsedArm?.targetArch).toBe('arm64');
-    expect(parsedArm?.apkFileName).toBe('MELUNE-v2.8.5-beta.3-macOS-arm64.dmg');
-    expect(parsedArm?.apkSha256).toBe('a'.repeat(64));
-    expect(parsedArm?.archVariants?.map((v) => v.arch)).toEqual(['arm64', 'x64']);
-
-    const parsedX64 = parseLatestManifestJson(macManifest, 'macos', { preferredArch: 'x64' });
-    expect(parsedX64?.targetArch).toBe('x64');
-    expect(parsedX64?.apkFileName).toBe('MELUNE-v2.8.5-beta.3-macOS-x64.dmg');
-    expect(parsedX64?.apkSha256).toBe('b'.repeat(64));
-    expect(parsedX64?.archVariants?.map((v) => v.arch)).toEqual(['arm64', 'x64']);
-
-    // Cross-platform rejection: macOS rejects .exe, Windows desktop rejects .dmg
-    expect(
-      parseLatestManifestJson(
-        JSON.stringify({
-          version: '2.8.5',
-          platform: 'macos',
-          installerFileName: 'MELUNE-v2.8.5-x64-setup.exe',
-          installerDownloadUrl: 'https://github.com/HaydenXue/puretone/releases/download/v2.8.5/MELUNE-v2.8.5-x64-setup.exe',
-        }),
-        'macos',
-      ),
-    ).toBeNull();
-    expect(
-      parseLatestManifestJson(
-        JSON.stringify({
-          version: '2.8.5',
-          platform: 'desktop',
-          installerFileName: 'MELUNE-v2.8.5-macOS-arm64.dmg',
-          installerDownloadUrl: 'https://github.com/HaydenXue/puretone/releases/download/v2.8.5/MELUNE-v2.8.5-macOS-arm64.dmg',
-        }),
-        'desktop',
-      ),
-    ).toBeNull();
-
-    // Native Rust arch & Rosetta 2 auto-correction
-    expect(normalizeDesktopMacArch('aarch64')).toBe('arm64');
-    expect(normalizeDesktopMacArch('x86_64')).toBe('x64');
-
-    vi.spyOn(echoSystem, 'getLaunchFlags').mockResolvedValueOnce({
-      openNowPlaying: false,
-      versionName: '2.8.5-beta.2',
-      versionCode: 83,
-      os: 'macos',
-      arch: 'x64',
-      nativeArch: 'arm64',
-      isRosetta: true,
-    });
-    const rosettaHost = await detectDesktopMacHostArch();
-    expect(rosettaHost).toEqual({ nativeArch: 'arm64', binaryArch: 'x64', isRosetta: true });
-
-    vi.spyOn(echoSystem, 'getLaunchFlags').mockResolvedValueOnce({
-      openNowPlaying: false,
-      versionName: '2.8.5-beta.2',
-      versionCode: 83,
-      os: 'macos',
-      arch: 'x64',
-      nativeArch: 'x64',
-      isRosetta: false,
-    });
-    const intelHost = await detectDesktopMacHostArch();
-    expect(intelHost).toEqual({ nativeArch: 'x64', binaryArch: 'x64', isRosetta: false });
-
-    const desktopModalSrc = readText('src/desktop/components/DesktopUpdateModal.vue');
-    expect(desktopModalSrc).toContain('data-macos-arch-badge');
-    expect(desktopModalSrc).toContain('data-macos-arch-switcher');
-    expect(desktopModalSrc).toContain('发现弥音 macOS 新版本');
-    expect(desktopModalSrc).toContain('打开并挂载镜像 (.dmg)');
-  });
-
-  it('auto-defaults prerelease builds to Beta channel on hydrate unless explicitly overridden, and fixes iOS UpdateModal & workflow', async () => {
-    expect(resolveDefaultUpdateChannelForVersion('2.8.5-beta.2')).toBe('beta');
-    expect(resolveDefaultUpdateChannelForVersion('2.8.5-rc.1')).toBe('beta');
-    expect(resolveDefaultUpdateChannelForVersion('2.8.5')).toBe('stable');
-
-    // Case 1: prerelease app with previously auto-persisted updateChannel='stable' (updateChannelExplicit missing) -> aligns to 'beta'
-    vi.spyOn(echoSystem, 'kvGetJson').mockResolvedValueOnce({ updateChannel: 'stable' } as any);
-    vi.spyOn(echoSystem, 'getLaunchFlags').mockResolvedValueOnce({
-      openNowPlaying: false,
-      versionName: '2.8.5-beta.2',
-      versionCode: 83,
-    });
-    const settings1 = useSettingsStore();
-    await settings1.hydrate();
-    expect(settings1.updateChannel).toBe('beta');
-
-    // Case 2: prerelease app where user EXPLICITLY selected 'stable' -> respected
-    setActivePinia(createPinia());
-    vi.spyOn(echoSystem, 'kvGetJson').mockResolvedValueOnce({
-      updateChannel: 'stable',
-      updateChannelExplicit: true,
-    } as any);
-    vi.spyOn(echoSystem, 'getLaunchFlags').mockResolvedValueOnce({
-      openNowPlaying: false,
-      versionName: '2.8.5-beta.2',
-      versionCode: 83,
-    });
-    const settings2 = useSettingsStore();
-    await settings2.hydrate();
-    expect(settings2.updateChannel).toBe('stable');
-
-    // iOS UpdateModal deduplicates browser button with SideStore/AltStore source copy
-    const mobileModalSrc = readText('src/components/UpdateModal.vue');
-    expect(mobileModalSrc).toContain('data-ios-copy-altstore-source-btn');
-    expect(mobileModalSrc).toContain('DEFAULT_IOS_ALTSTORE_SOURCE_URL');
-
-    const parsedIos = parseLatestManifestJson(
-      JSON.stringify({
-        version: '2.8.5-beta.2',
-        platform: 'ios',
-        channel: 'beta',
-        ipaFileName: 'MELUNE-v2.8.5-beta.2-iOS-Unsigned.ipa',
-        ipaDownloadUrl: 'https://github.com/HaydenXue/puretone/releases/download/ios-v2.8.5-beta.2/MELUNE-v2.8.5-beta.2-iOS-Unsigned.ipa',
-      }),
-      'ios',
-    );
-    expect(parsedIos?.altstoreSourceUrl).toBe(DEFAULT_IOS_ALTSTORE_SOURCE_URL);
-
+  it('escapes backticks in iOS workflow release notes', () => {
     // ios-build.yml escapes backticks inside <<EOF release notes so Bash never swallows .ipa / Space / Aa
     const iosWorkflowSrc = readText('.github/workflows/ios-build.yml');
     expect(iosWorkflowSrc).toContain('单一通用 \\`.ipa\\`');

@@ -4,6 +4,9 @@ import { useRouter } from 'vue-router';
 import { Icon } from '@iconify/vue';
 import iconX from '@iconify/icons-tabler/x';
 import { useI18n } from '@/i18n';
+import { isDesktopRuntime } from '@/platform/runtime';
+import { useAccountsStore } from '@/stores/accounts';
+import { useReplayLanStore } from '@/stores/replayLan';
 import { useUiStore } from '@/stores/ui';
 import { useDesktopStore } from '@/desktop/desktopState';
 import { replayMonthLabel, replayRelease, useMonthlyReplayStore } from '@/stores/monthlyReplay';
@@ -14,6 +17,15 @@ const { t, effectiveLocale } = useI18n();
 const router = useRouter();
 const replay = useMonthlyReplayStore();
 const desktop = useDesktopStore();
+const accounts = useAccountsStore();
+const lan = isDesktopRuntime() ? useReplayLanStore() : null;
+// App remounts delivery only after loading the next account's archive.
+const account = accounts.activeAccount?.userid;
+const signedIn = computed(() => accounts.isLoggedIn && accounts.activeAccount?.userid === account);
+watch(signedIn, loggedIn => {
+  if (loggedIn) void lan?.start();
+  else lan?.stop();
+}, { immediate: true });
 const ui = useUiStore();
 const visible = ref(!document.hidden);
 const hovering = ref(false);
@@ -24,13 +36,22 @@ const label = computed(() => replayMonthLabel(replay.invitation, effectiveLocale
 let timer: ReturnType<typeof setTimeout>;
 let disposed = false;
 
-watch(() => available.value && replay.due, show => {
-  if (show) {
+const hydrated = ref(false);
+watch(() => hydrated.value && available.value && replay.due, (show, _, onCleanup) => {
+  if (!show) return;
+  const announce = () => {
     hovering.value = false;
     focused.value = false;
     replay.announce();
-  }
-}, { immediate: true });
+  };
+  if (!lan || !signedIn.value || !lan.enabled) return announce();
+  // Give a nearby desktop one discovery cycle before delivery. An offline peer
+  // never prevents the invitation, and later merges still update the report.
+  void lan.publish(true);
+  const fallback = setTimeout(announce, 5_000);
+  const stop = watch(() => lan.lastSync, announce);
+  onCleanup(() => { clearTimeout(fallback); stop(); });
+});
 
 // Only count time while the invitation can be seen. Keep it open for keyboard and pointer users.
 watch(() => available.value && !hovering.value && !focused.value && replay.invitation,
@@ -66,6 +87,7 @@ function tick() {
 function resume() {
   visible.value = !document.hidden;
   if (!visible.value) return;
+  void lan?.publish();
   tick();
 }
 
@@ -73,12 +95,14 @@ onMounted(async () => {
   await replay.hydrate();
   if (disposed) return;
   tick();
+  hydrated.value = true;
   window.addEventListener('focus', resume);
   document.addEventListener('visibilitychange', resume);
 });
 
 onUnmounted(() => {
   disposed = true;
+  lan?.stop();
   clearTimeout(timer);
   window.removeEventListener('focus', resume);
   document.removeEventListener('visibilitychange', resume);

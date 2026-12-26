@@ -1,11 +1,31 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue';
+import { computed } from 'vue';
+import iconDevices from '@iconify/icons-tabler/devices';
+import { isDesktopRuntime } from '@/platform/runtime';
+import { useReplayLanStore } from '@/stores/replayLan';
+import { useAccountsStore } from '@/stores/accounts';
 import iconBell from '@iconify/icons-tabler/bell';
 import iconBellOff from '@iconify/icons-tabler/bell-off';
 import { useI18n } from '@/i18n';
 import { useMonthlyReplayStore } from '@/stores/monthlyReplay';
 
-const { t } = useI18n();
+const { t, effectiveLocale } = useI18n();
+const accounts = useAccountsStore();
+const lan = isDesktopRuntime() ? useReplayLanStore() : null;
+const detail = computed(() => {
+  if (!lan?.enabled) return t('monthly.lanOff');
+  if (lan.status === 'synced') {
+    const time = new Date(lan.lastSync).toLocaleString(effectiveLocale.value, {
+      month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
+    });
+    return t('monthly.lanSynced', { time });
+  }
+  if (lan.status === 'offline') return t('monthly.lanOffline');
+  if (lan.status === 'blocked') return t('monthly.lanBlocked');
+  if (lan.status === 'checking') return t('monthly.lanChecking');
+  return t('monthly.lanWaiting');
+});
 const replay = useMonthlyReplayStore();
 </script>
 
@@ -26,6 +46,18 @@ const replay = useMonthlyReplayStore();
       :aria-label="t('monthly.remind')"
       :aria-checked="replay.enabled"
       @click="replay.setEnabled(!replay.enabled)"
+    ><span /></button>
+  </div>
+  <div v-if="lan?.ready && accounts.isLoggedIn" class="reminder" data-replay-lan>
+    <Icon :icon="iconDevices" class="shrink-0 w-4 h-4" />
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 flex-1">
+      <strong>{{ t('monthly.lan') }}</strong>
+      <span>{{ detail }}</span>
+    </div>
+    <button
+      type="button" role="switch" class="reminder-switch"
+      :aria-label="t('monthly.lan')" :aria-checked="lan.enabled"
+      @click="lan.setEnabled(!lan.enabled)"
     ><span /></button>
   </div>
 </template>

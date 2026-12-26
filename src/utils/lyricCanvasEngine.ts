@@ -35,6 +35,7 @@ export interface CanvasLyricLineLayout {
   romaRows: CanvasWrappedRow[];
   transRows: CanvasWrappedRow[];
   hasWords: boolean;
+  interlude?: boolean;
 }
 
 export interface CanvasLyricMetrics {
@@ -54,6 +55,8 @@ export interface CanvasLyricMetrics {
   topPadding: number;
   bottomPadding: number;
   anchorRatio: number;
+  poem?: boolean;
+  centered?: boolean;
 }
 
 export interface CanvasLyricDocumentLayout {
@@ -105,6 +108,7 @@ export function resolveCanvasLyricMetrics(options: {
   lineSpacing?: LyricLineSpacing;
   compact?: boolean;
   centered?: boolean;
+  poem?: boolean;
   viewportHeight: number;
   renderMode?: LyricRenderMode;
 }): CanvasLyricMetrics {
@@ -116,7 +120,11 @@ export function resolveCanvasLyricMetrics(options: {
   let mainFontSize = 25;
   let transFontSize = 14.5;
 
-  if (options.compact) {
+  if (options.poem) {
+    const base = Math.max(23, Math.min(42, Math.round(vh * 0.078)));
+    mainFontSize = options.fontSize === 'xlarge' ? base + 6 : options.fontSize === 'large' ? base + 3 : base;
+    transFontSize = Math.max(14, Math.round(mainFontSize * 0.51));
+  } else if (options.compact) {
     mainFontSize = options.fontSize === 'xlarge' ? 25 : options.fontSize === 'large' ? 22.5 : 20;
     transFontSize = options.fontSize === 'xlarge' ? 14 : options.fontSize === 'large' ? 13.5 : 12.5;
   } else if (options.centered) {
@@ -132,14 +140,14 @@ export function resolveCanvasLyricMetrics(options: {
   const romaFontSize = Math.max(11.5, Math.round((transFontSize - 1) * 10) / 10);
   const romaLineHeight = Math.round(romaFontSize * 1.38);
   const transLineHeight = Math.round(transFontSize * 1.42);
-  const lineGap = Math.round((options.compact ? 20 : 28) * gapMult);
+  const lineGap = Math.round((options.poem ? Math.min(48, vh * 0.076) : options.compact ? 20 : 28) * gapMult);
   const padX = options.compact ? (options.centered ? 20 : 18) : options.centered ? 32 : 26;
-  const anchorRatio = options.compact && options.centered ? 0.44 : options.centered ? 0.42 : options.compact ? 0.38 : 0.32;
+  const anchorRatio = options.poem ? 0.5 : options.compact && options.centered ? 0.44 : options.centered ? 0.42 : options.compact ? 0.38 : 0.32;
 
   return {
     mainFontSize,
     mainLineHeight,
-    mainFont: `700 ${mainFontSize}px ${fontStack}`,
+    mainFont: `${options.poem ? 650 : 700} ${mainFontSize}px ${fontStack}`,
     romaFontSize,
     romaLineHeight,
     romaFont: `500 ${romaFontSize}px ${fontStack}`,
@@ -153,6 +161,7 @@ export function resolveCanvasLyricMetrics(options: {
     topPadding: Math.round(vh * anchorRatio),
     bottomPadding: Math.round(vh * 0.52),
     anchorRatio,
+    ...(options.poem ? { poem: true, centered: options.centered } : {}),
   };
 }
 
@@ -170,6 +179,7 @@ function wrapTokensToRows(
   centered: boolean,
   viewportWidth: number,
   measure: TextWidthMeasurer,
+  balance = false,
 ): CanvasWrappedRow[] {
   const safeMaxW = Math.max(80, maxWidth);
   const rows: Array<{ tokens: Array<{ text: string; width: number; startMs: number; durationMs: number }>; width: number }> = [];
@@ -233,6 +243,26 @@ function wrapTokensToRows(
 
   flushRow();
 
+  // Find the narrowest wrap that fits the same number of rows. Always
+  // reflow the original tokens to preserve spaces and per-word timings.
+  if (balance && rows.length > 1) {
+    let low = 80;
+    for (const token of rawTokens) low = Math.max(low, measure(token.text, font));
+    let high = safeMaxW;
+    let best: CanvasWrappedRow[] | undefined;
+    while (high - low > 2) {
+      const limit = (high + low) / 2;
+      const attempt = wrapTokensToRows(rawTokens, limit, font, lineHeight, padX, centered, viewportWidth, measure);
+      if (attempt.length <= rows.length) {
+        high = limit;
+        best = attempt;
+      } else {
+        low = limit;
+      }
+    }
+    if (best) return best;
+  }
+
   return rows.map((r, rIdx) => {
     const startX = centered ? Math.max(padX, (viewportWidth - r.width) / 2) : padX;
     let cursorX = startX;
@@ -271,6 +301,7 @@ export function layoutLyricLines(
     showRomanization?: boolean;
     compact?: boolean;
     centered?: boolean;
+    poem?: boolean;
     renderMode?: LyricRenderMode;
   },
   measure: TextWidthMeasurer,
@@ -299,6 +330,7 @@ export function layoutLyricLines(
       centered,
       options.viewportWidth,
       measure,
+      options.poem && centered,
     );
 
     const mainHeight = Math.max(metrics.mainLineHeight, mainRows.length * metrics.mainLineHeight);
@@ -357,6 +389,7 @@ export function layoutLyricLines(
       romaRows,
       transRows,
       hasWords,
+      ...(options.poem && 'interlude' in line && line.interlude ? { interlude: true } : {}),
     });
 
     cursorY += totalLineHeight + metrics.lineGap;
@@ -459,7 +492,8 @@ export function computeDesiredScrollY(
   }
   const line = doc.lines[activeIndex];
   const anchorY = viewportHeight * doc.metrics.anchorRatio;
-  return Math.max(0, Math.min(maxScroll, line.y - anchorY));
+  const focus = doc.metrics.poem ? line.y + line.height / 2 : line.y;
+  return Math.max(0, Math.min(maxScroll, focus - anchorY));
 }
 
 export interface CanvasRenderParams {
@@ -470,6 +504,8 @@ export interface CanvasRenderParams {
   scrollY: number;
   activeIndex: number;
   hoverIndex?: number;
+  scrollVelocity?: number;
+  animatePoem?: boolean;
   theme?: 'dark' | 'light';
   userScrolling?: boolean;
   nowMs: number;
@@ -550,15 +586,45 @@ export function renderLyricCanvas(params: CanvasRenderParams): void {
     if (line.y + line.height < cullTop) continue;
     if (line.y > cullBottom) break;
 
-    const screenY = line.y - scrollY;
+    let screenY = line.y - scrollY;
     const isActive = i === activeIndex;
     const isHovered = i === hoverIndex;
     const rawAlpha = i < alphas.length ? alphas[i] : getTargetLineAlpha(i, activeIndex, false);
-    const baseAlpha = isHovered ? Math.max(rawAlpha, 0.88) : isLight ? Math.max(0.28, rawAlpha) : rawAlpha;
+    let baseAlpha = isHovered ? Math.max(rawAlpha, 0.88) : isLight ? Math.max(0.28, rawAlpha) : rawAlpha;
+    if (metrics.poem) {
+      ctx.save();
+      const middle = screenY + line.height * 0.5;
+      const distance = Math.abs(middle - viewportHeight * .5) / viewportHeight;
+      // Let the lower lines follow the current cue by a few milliseconds.
+      if (params.animatePoem && !params.userScrolling) {
+        screenY += Math.max(-12, Math.min(12, (params.scrollVelocity || 0) * (middle / viewportHeight - .5) * .08));
+      }
+      const scale = params.userScrolling ? .84 : .55 + rawAlpha * .45;
+      const axis = metrics.centered ? viewportWidth / 2 : metrics.padX;
+      ctx.translate(axis, middle);
+      ctx.scale(scale, scale);
+      ctx.translate(-axis, -middle);
+      if (!isHovered && !params.userScrolling) {
+        if (!isActive && rawAlpha < .6) baseAlpha *= middle < viewportHeight / 2 ? .86 : 1.04;
+        if (distance > .29 && !isActive && 'filter' in ctx) ctx.filter = 'blur(0.6px)';
+        if (distance > .38) ctx.globalAlpha = Math.max(0, 1 - (distance - .38) * 8);
+      }
+      if (line.interlude) {
+        for (let dot = 0; dot < 3; dot++) {
+          const pulse = isActive && params.animatePoem ? Math.cos(nowMs / 340 - dot * 1.25) : 0;
+          ctx.fillStyle = `rgba(${activeInkRgb}, ${baseAlpha * (.64 + .32 * pulse)})`;
+          ctx.beginPath();
+          ctx.arc(axis + (dot - (metrics.centered ? 1 : 0)) * 19, screenY + line.height * .5, 4, 0, 2 * Math.PI);
+          ctx.fill();
+        }
+        ctx.restore();
+        continue;
+      }
+    }
     const useKaraoke = renderMode === 'karaoke' && isActive && line.hasWords;
 
     // Subtle Apple macOS hover highlight pill + seek timestamp hint
-    if (isHovered) {
+    if (isHovered && !metrics.poem) {
       const boxPadX = Math.max(8, metrics.padX - 10);
       const boxY = screenY - 7;
       const boxW = Math.max(40, viewportWidth - boxPadX * 2);
@@ -587,7 +653,7 @@ export function renderLyricCanvas(params: CanvasRenderParams): void {
 
     if (useKaraoke) {
       // Pass 1: Soft translucent base text for unsung syllables
-      const unsungAlpha = Math.max(0.28, baseAlpha * 0.36);
+      const unsungAlpha = Math.max(0.28, baseAlpha * (metrics.poem ? 0.52 : 0.36));
       ctx.fillStyle = `rgba(${inkRgb}, ${unsungAlpha.toFixed(3)})`;
       for (let r = 0; r < line.mainRows.length; r += 1) {
         const row = line.mainRows[r];
@@ -604,6 +670,13 @@ export function renderLyricCanvas(params: CanvasRenderParams): void {
           ctx.fillText(row.text, row.x, screenY + row.y);
         } else {
           ctx.save();
+          if (metrics.poem) {
+            const edge = row.x + sweepW;
+            const fade = ctx.createLinearGradient(edge - 7, 0, edge, 0);
+            fade.addColorStop(0, `rgba(${activeInkRgb}, ${baseAlpha})`);
+            fade.addColorStop(1, `rgba(${activeInkRgb}, 0)`);
+            ctx.fillStyle = fade;
+          }
           ctx.beginPath();
           ctx.rect(row.x - 1, screenY + row.y - 4, sweepW + 1, row.lineHeight + 8);
           ctx.clip();
@@ -644,6 +717,7 @@ export function renderLyricCanvas(params: CanvasRenderParams): void {
         ctx.fillText(row.text, row.x, screenY + secondaryOffsetY + row.y);
       }
     }
+    if (metrics.poem) ctx.restore();
   }
 
   // Soft Apple Music top/bottom feathered fade right inside the single Canvas (zero CSS mask flicker!)

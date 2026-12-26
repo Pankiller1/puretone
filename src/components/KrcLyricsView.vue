@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { usePlayerStore } from '@/stores/player';
 import { useSettingsStore, type LyricRenderMode } from '@/stores/settings';
 import { useI18n } from '@/i18n';
+import { preparePoemLines, type PoemLine } from '@/utils/poemLyrics';
 import { echoSystem } from '@/native/echoSystem';
 import { advanceMonotonicLyricTime, findActiveLyricIndex } from '@/utils/lyricClock';
 import {
@@ -19,11 +20,16 @@ const props = withDefaults(
     active: boolean;
     centered?: boolean;
     compact?: boolean;
+    poem?: boolean;
+    hideHover?: boolean;
+    motion?: boolean;
     theme?: 'dark' | 'light';
   }>(),
   {
     centered: false,
     compact: false,
+    poem: false,
+    motion: true,
     theme: 'dark',
   },
 );
@@ -37,6 +43,10 @@ const emit = defineEmits<{
 const player = usePlayerStore();
 const settings = useSettingsStore();
 const { t } = useI18n();
+
+const cues = computed<readonly PoemLine[]>(() =>
+  props.poem ? preparePoemLines(player.lyrics.lines) : player.lyrics.lines,
+);
 
 const effectiveRenderMode = computed<LyricRenderMode>(() =>
   settings.lyricRenderMode === 'line' ? 'line' : 'karaoke',
@@ -157,7 +167,7 @@ function rebuildLayout(snapToActive = false) {
   }
   if (!ctx2d) return;
 
-  const lines = player.lyrics.lines;
+  const lines = cues.value;
   docLayout = layoutLyricLines(
     lines,
     {
@@ -171,6 +181,7 @@ function rebuildLayout(snapToActive = false) {
       showRomanization: settings.showRomanization,
       compact: props.compact,
       centered: props.centered,
+      poem: props.poem,
       renderMode: effectiveRenderMode.value,
     },
     measureTextWidth,
@@ -250,6 +261,8 @@ function drawNow() {
     scrollY,
     activeIndex,
     hoverIndex,
+    scrollVelocity: springActive ? springVelocity : 0,
+    animatePoem: props.motion,
     theme: props.theme,
     userScrolling,
     nowMs: Math.max(0, displayTimeMs),
@@ -264,7 +277,7 @@ function drawNow() {
 function scrollToActive(smooth = true) {
   if (userScrolling || !docLayout || viewportH < 20) return;
   const target = computeDesiredScrollY(docLayout, activeIndex, viewportH);
-  if (!smooth || !props.active) {
+  if (!smooth || !props.active || (props.poem && !props.motion)) {
     cancelMotion();
     scrollY = target;
     springTargetY = target;
@@ -287,9 +300,12 @@ function scrollToActive(smooth = true) {
 function syncClock(forceSnap = false): boolean {
   const rawMs = getRawShiftedTimeMs();
   displayTimeMs = forceSnap ? rawMs : advanceMonotonicLyricTime(displayTimeMs, rawMs, player.isPlaying);
-  const nextIdx = findActiveLyricIndex(player.lyrics.lines, displayTimeMs, 90);
+  const nextIdx = findActiveLyricIndex(cues.value, displayTimeMs, 90);
   if (nextIdx !== activeIndex) {
     activeIndex = nextIdx;
+    if (props.poem && (forceSnap || !props.motion)) {
+      stepLineAlphas(lineAlphas, activeIndex, userScrolling, 0.016, true);
+    }
     alphasConverging = true;
     scrollToActive(!forceSnap);
     return true;
@@ -344,9 +360,9 @@ function stepPhysics(dtSec: number) {
 }
 
 function needsRaf(): boolean {
-  if (!props.active || !player.lyrics.lines.length) return false;
+  if (!props.active || !cues.value.length) return false;
   const activeLineHasWords =
-    activeIndex >= 0 && Boolean(player.lyrics.lines[activeIndex]?.words?.length);
+    activeIndex >= 0 && Boolean(cues.value[activeIndex]?.words?.length);
   const mode = effectiveRenderMode.value;
   const needsLiveKaraoke = player.isPlaying && mode === 'karaoke' && activeLineHasWords;
   return (
@@ -380,11 +396,12 @@ function tick(now: number) {
   }
   const wasMoving = springActive || Math.abs(inertiaVelocity) > 12 || alphasConverging;
   stepPhysics(dtSec);
-  const activeHasWords = activeIndex >= 0 && Boolean(player.lyrics.lines[activeIndex]?.words?.length);
+  const activeHasWords = activeIndex >= 0 && Boolean(cues.value[activeIndex]?.words?.length);
   const curMode = effectiveRenderMode.value;
   const needsLiveKaraoke = player.isPlaying && curMode === 'karaoke' && activeHasWords;
   if (
     needsLiveKaraoke ||
+    (props.poem && props.motion && cues.value[activeIndex]?.interlude) ||
     lineChanged ||
     wasMoving ||
     springActive ||
@@ -535,9 +552,9 @@ function onCanvasMouseMove(e: MouseEvent) {
   if (!canvas || !docLayout) return;
   const localY = canvasLocalY(canvas, e.clientY);
   const hit = hitTestLyricLine(docLayout, localY + scrollY, 10);
-  const nextHover = hit ? hit.index : -1;
-  if (hit && player.lyrics.lines[hit.index]) {
-    const lineMs = Math.max(0, player.lyrics.lines[hit.index].startMs - lyricOffsetMs.value);
+  const nextHover = hit && !hit.interlude ? hit.index : -1;
+  if (hit && !hit.interlude && cues.value[hit.index]) {
+    const lineMs = Math.max(0, cues.value[hit.index].startMs - lyricOffsetMs.value);
     const centerY = hit.y - scrollY + Math.min(hit.height * 0.5, 20);
     hoverPreview.value = {
       visible: centerY > 24 && centerY < viewportH - 24,
@@ -552,6 +569,10 @@ function onCanvasMouseMove(e: MouseEvent) {
     drawNow();
   }
 }
+
+watch(() => props.hideHover, (hidden) => {
+  if (hidden) onCanvasMouseLeave();
+});
 
 function onCanvasMouseLeave() {
   if (hoverPreview.value.visible) {
@@ -575,11 +596,11 @@ function handlePointTap(clientY: number) {
   const localY = canvasLocalY(canvas, clientY);
 
   const hit = hitTestLyricLine(docLayout, localY + scrollY, 14);
-  if (!hit) {
+  if (!hit || hit.interlude) {
     emit('tapBlank');
     return;
   }
-  const line = player.lyrics.lines[hit.index];
+  const line = cues.value[hit.index];
   if (!line) {
     emit('tapBlank');
     return;
@@ -675,7 +696,7 @@ watch(lyricOffsetMs, () => {
 
 watch(
   () => [
-    player.lyrics.lines,
+    cues.value,
     settings.lyricFontSize,
     settings.lyricFontFamily,
     settings.lyricHighlightColor,
@@ -686,6 +707,8 @@ watch(
     effectiveRenderMode.value,
     props.compact,
     props.centered,
+    props.poem,
+    props.motion,
     props.theme,
   ],
   () => {
@@ -743,7 +766,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div v-else-if="!player.lyrics.lines.length" class="krc-empty" @click="emit('tapBlank')">
+    <div v-else-if="!cues.length" class="krc-empty" @click="emit('tapBlank')">
       <p
         class="text-[20px] font-bold tracking-tight"
         :class="props.theme === 'light' ? 'text-[var(--text-primary)]/80' : 'text-white/78'"
@@ -759,7 +782,7 @@ onUnmounted(() => {
     </div>
 
     <canvas
-      v-show="!player.lyricsLoading && player.lyrics.lines.length > 0"
+      v-show="!player.lyricsLoading && cues.length > 0"
       ref="canvasRef"
       class="krc-canvas"
       @touchstart.passive="onTouchStart"

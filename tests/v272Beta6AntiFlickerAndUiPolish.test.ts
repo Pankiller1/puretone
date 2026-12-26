@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse, compileTemplate } from 'vue/compiler-sfc';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
-import { extractVersionChangelog } from '@/utils/changelogParser';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
+import { extractVersionChangelog } from './changelogParser';
 
 const ROOT = process.cwd();
 const read = (rel: string) => fs.readFileSync(path.resolve(ROOT, rel), 'utf8');

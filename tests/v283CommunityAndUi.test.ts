@@ -19,7 +19,7 @@ import {
   getOpticalProfile,
   sdRoundedBox,
 } from '@/utils/liquidGlassLens';
-import { FALLBACK_APP_VERSION, compareSemver } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION, compareSemver } from '@/utils/appVersion';
 
 const ROOT = path.resolve(process.cwd());
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -193,7 +193,6 @@ describe('MELUNE v2.8.3-beta.2 — Issues #14/#19, Discussion #17, glisse Optica
 
     const settingsPanelSrc = read('src/components/SettingsTabPanel.vue');
     expect(settingsPanelSrc).not.toContain('data-home-quick-search-setting');
-    expect(settingsPanelSrc).toContain('data-about-github-star-cta');
 
     // Issue #20 ColorOS 17 Dynamic Island sync guard
     const colorOsPub = read('android/app/src/main/java/com/xhd2005/puretone/player/ColorOsLyricsPublisher.kt');

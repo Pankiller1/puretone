@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse, compileScript, compileTemplate, compileStyle } from 'vue/compiler-sfc';
 import { computeInscribedSquareRect, computeSharedArtworkTransform } from '@/utils/heroMorph';
-import { compareSemver, FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { compareSemver, FALLBACK_APP_VERSION } from '@/utils/appVersion';
 
 const root = process.cwd();
 const read = (rel: string) => fs.readFileSync(path.resolve(root, rel), 'utf8');

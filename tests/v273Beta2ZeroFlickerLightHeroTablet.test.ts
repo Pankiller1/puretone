@@ -8,8 +8,8 @@ import {
   pluginVisualSurfaceStyle,
   resolvePluginVisual,
 } from '@/services/plugins/pluginUiMeta';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
-import { extractVersionChangelog } from '@/utils/changelogParser';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
+import { extractVersionChangelog } from './changelogParser';
 import {
   stripGradientColorInterpolation,
   transformCssForLegacyWebView,

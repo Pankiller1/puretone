@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parse, compileScript, compileTemplate } from 'vue/compiler-sfc';
 import type { CloudSongItem, PlaylistSummary, Song } from '@/types/music';
 import { kugouApi } from '@/services/kugou/kugouEngine';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 import { loadFullPlaylistWithSnapshot, type PlaylistLoadUpdate } from '@/services/playback/fullTrackLoader';
 import { useProgressiveRenderLimit } from '@/composables/useProgressiveRenderLimit';
 

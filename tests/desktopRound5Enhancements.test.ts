@@ -156,22 +156,12 @@ describe('MELUNE Round 5 Enhancements & Fixes', () => {
     expect(foliaSrc).not.toContain('shadowBlur');
   });
 
-  it('includes Brand Philosophy, Author Card (@xhd2005), 12-category Tahoe Settings, and 3 Live Previews', () => {
-    const aboutSrc = read('src/desktop/components/DesktopAboutBrandCard.vue');
-    expect(aboutSrc).toContain('about.miChar');
-    expect(aboutSrc).toContain('about.yinChar');
-    expect(aboutSrc).toContain('https://melune.eu.cc');
-    expect(aboutSrc).toContain('melune-plugins');
-    expect(aboutSrc).toContain('APP_AUTHOR');
-    expect(aboutSrc).toContain('ui.replaySplash()');
-
+  it('includes live settings previews', () => {
     const settingsSrc = read('src/desktop/views/DesktopSettingsView.vue');
-    expect(settingsSrc).toContain('DesktopAboutBrandCard');
     expect(settingsSrc).toContain('DesktopSegmentedGlider');
     expect(settingsSrc).toContain('data-settings-appearance-preview');
     expect(settingsSrc).toContain('data-settings-eq-curve');
     expect(settingsSrc).toContain('data-settings-lyrics-preview');
-    expect(settingsSrc).toContain("'about'");
   });
 
   it('uses CSS @container / fluid minmax responsiveness across Replay, FM, Table, and Hero views', () => {

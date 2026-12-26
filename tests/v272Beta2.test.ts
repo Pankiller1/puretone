@@ -7,8 +7,8 @@ import { sanitizeSpatialSource } from '@/stores/settings';
 import { normalizeSong } from '@/services/kugou/kugouEngine';
 import { computeUtf8Sha256Hex, validatePluginManifest, validateRegistryIndex } from '@/services/plugins/registryClient';
 import { pluginRuntime } from '@/services/plugins/pluginRuntime';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
-import { extractVersionChangelog } from '@/utils/changelogParser';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
+import { extractVersionChangelog } from './changelogParser';
 
 const read = (relPath: string) => fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
 

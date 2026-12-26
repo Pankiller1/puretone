@@ -774,12 +774,6 @@ onUnmounted(() => {
       >
         <Icon :icon="item.icon" class="w-4 h-4 shrink-0" />
         <span v-if="!desktop.sidebarCollapsed" class="truncate">{{ item.label }}</span>
-        <span
-          v-if="item.id === 'settings' && ui.availableUpdateVersion"
-          class="w-2 h-2 rounded-full bg-[#ff3b30] shrink-0"
-          :title="`发现新版本 v${ui.availableUpdateVersion}`"
-          data-sidebar-update-dot
-        />
       </button>
     </div>
 

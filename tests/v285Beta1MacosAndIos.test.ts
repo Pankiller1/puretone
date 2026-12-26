@@ -2,11 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createPinia, setActivePinia } from 'pinia';
-import {
-  FALLBACK_APP_VERSION,
-  buildManifestCandidateUrls,
-  parseLatestManifestJson,
-} from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 import { formatComboDisplay } from '@/desktop/useDesktopShortcuts';
 import {
   emitAtPropertyFallbacks,
@@ -40,58 +36,15 @@ describe('MELUNE v2.8.5-beta.1 Flagship macOS & iOS Architecture', () => {
     expect(pbxproj).toContain('IPHONEOS_DEPLOYMENT_TARGET = 15.0;');
   });
 
-  it('isolates 4-way update manifest URLs across Android, Windows Desktop, macOS, and iOS', () => {
-    const androidEps = buildManifestCandidateUrls('auto', '', 'beta', 'android');
-    const winEps = buildManifestCandidateUrls('auto', '', 'beta', 'desktop');
-    const macEps = buildManifestCandidateUrls('auto', '', 'beta', 'macos');
-    const iosEps = buildManifestCandidateUrls('auto', '', 'beta', 'ios');
-
-    expect(androidEps.some((e) => e.url.includes('/beta.json'))).toBe(true);
-    expect(winEps.some((e) => e.url.includes('/desktop-beta.json'))).toBe(true);
-    expect(macEps.some((e) => e.url.includes('/macos-beta.json'))).toBe(true);
-    expect(iosEps.some((e) => e.url.includes('/ios-beta.json'))).toBe(true);
-    expect(macEps.some((e) => e.url.includes('/beta.json'))).toBe(false);
-    expect(iosEps.some((e) => e.url.includes('/desktop-beta.json'))).toBe(false);
-
-    const parsedMac = parseLatestManifestJson(
-      JSON.stringify({
-        version: '2.8.5-beta.1',
-        tag: 'macos-v2.8.5-beta.1',
-        platform: 'macos',
-        channel: 'beta',
-        arm64FileName: 'MELUNE-v2.8.5-beta.1-macOS-arm64.dmg',
-        arm64DownloadUrl: 'https://github.com/HaydenXue/puretone/releases/download/macos-v2.8.5-beta.1/MELUNE-v2.8.5-beta.1-macOS-arm64.dmg',
-      }),
-      'macos',
-    );
-    expect(parsedMac?.platform).toBe('macos');
-    expect(parsedMac?.apkFileName).toContain('.dmg');
-
-    const parsedIos = parseLatestManifestJson(
-      JSON.stringify({
-        version: '2.8.5-beta.1',
-        tag: 'ios-v2.8.5-beta.1',
-        platform: 'ios',
-        channel: 'beta',
-        ipaFileName: 'MELUNE-v2.8.5-beta.1-iOS-Unsigned.ipa',
-        ipaDownloadUrl: 'https://github.com/HaydenXue/puretone/releases/download/ios-v2.8.5-beta.1/MELUNE-v2.8.5-beta.1-iOS-Unsigned.ipa',
-      }),
-      'ios',
-    );
-    expect(parsedIos?.platform).toBe('ios');
-    expect(parsedIos?.apkFileName).toContain('.ipa');
-  });
-
   it('formats macOS Apple glyphs cleanly while preserving Windows Ctrl/Alt labels', () => {
     expect(formatComboDisplay('Mod+Shift+L', true)).toBe('⌘ + ⇧ + L');
     expect(formatComboDisplay('Alt+ArrowLeft', true)).toBe('⌥ + ←');
     expect(formatComboDisplay('Mod+Shift+L', false)).toBe('Ctrl + Shift + L');
   });
 
-  it('configures native macOS Tahoe shell, Menu Bar Lyrics, native Edit menu, and DMG updater', () => {
+  it('configures native macOS Tahoe shell, Menu Bar Lyrics, native Edit menu', () => {
     const macConf = JSON.parse(readText('src-tauri/tauri.macos.conf.json'));
     const libRs = readText('src-tauri/src/lib.rs');
-    const updaterRs = readText('src-tauri/src/updater.rs');
     const connectRs = readText('src-tauri/src/connect.rs');
     const webAuthRs = readText('src-tauri/src/web_auth.rs');
 
@@ -105,8 +58,6 @@ describe('MELUNE v2.8.5-beta.1 Flagship macOS & iOS Architecture', () => {
     expect(libRs).toContain('echo_sys_set_menubar_lyrics_enabled');
     expect(libRs).toContain('NSVisualEffectMaterial::HudWindow');
     expect(libRs).toContain('RunEvent::Reopen');
-    expect(updaterRs).toContain('is_macos_bundle');
-    expect(updaterRs).toContain('Command::new("open")');
     expect(connectRs).toContain('cfg!(target_os = "macos")');
     expect(webAuthRs).toContain('incognito(true)');
   });

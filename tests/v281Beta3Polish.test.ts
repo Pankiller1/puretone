@@ -5,7 +5,7 @@ import { ref } from 'vue';
 import { computeLiquidGlassVars, DEFAULT_LIQUID_GLASS_PRESET } from '@/utils/liquidGlassTheme';
 import { useApplePaneTransition } from '@/composables/useApplePaneTransition';
 import { normalizeSong } from '@/services/kugou/kugouEngine';
-import { compareSemver, FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { compareSemver, FALLBACK_APP_VERSION } from '@/utils/appVersion';
 
 const ROOT = process.cwd();
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
@@ -189,7 +189,7 @@ describe('MELUNE v2.8.1-beta.3 — Dual-Platform Android & PC Full Polish Regres
     expect(inspector).toContain('toggleCommentLike');
   });
 
-  it('8. Version alignment across package.json, Android Gradle, Tauri, Cargo, and updateService for 2.8.1-beta.3', () => {
+  it('8. Version alignment across package.json, Android Gradle, Tauri, Cargo, and appVersion for 2.8.1-beta.3', () => {
     const pkg = JSON.parse(read('package.json'));
     const gradle = read('android/app/build.gradle');
     const tauriConf = JSON.parse(read('src-tauri/tauri.conf.json'));

@@ -8,7 +8,7 @@ import { pluginRuntime } from '@/services/plugins/pluginRuntime';
 import { computeUtf8Sha256Hex, validatePluginManifest } from '@/services/plugins/registryClient';
 import { sanitizeOutputGainDb, useSettingsStore } from '@/stores/settings';
 import { usePluginsStore } from '@/stores/plugins';
-import { extractVersionChangelog } from '@/utils/changelogParser';
+import { extractVersionChangelog } from './changelogParser';
 import { zhCN, zhTW, enUS } from '@/i18n/messages';
 
 const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');

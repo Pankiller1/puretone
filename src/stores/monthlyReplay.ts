@@ -41,9 +41,16 @@ export const useMonthlyReplayStore = defineStore('monthlyReplay', () => {
   const due = computed(() => ready.value && enabled.value && hasPrevious.value &&
     handled.value < previous.value && now.value >= replayRelease(previous.value));
 
+  let scope = '';
   async function hydrate() {
-    if (ready.value) return;
-    const saved = await echoSystem.kvGetJson<Partial<DeliveryState>>(STORAGE_KEY, {});
+    if (ready.value && scope === stats.archiveScope) return;
+    ready.value = false;
+    invitation.value = '';
+    requestedMonth.value = '';
+    scope = stats.archiveScope;
+    const key = STORAGE_KEY + scope;
+    const saved = await echoSystem.kvGetJson<Partial<DeliveryState>>(key, {});
+    if (key !== STORAGE_KEY + stats.archiveScope) return;
     enabled.value = saved?.enabled !== false;
     handled.value = isMonthKey(saved?.handled) ? saved.handled : '';
     now.value = new Date();
@@ -51,7 +58,7 @@ export const useMonthlyReplayStore = defineStore('monthlyReplay', () => {
   }
 
   function persist() {
-    void echoSystem.kvSetJson(STORAGE_KEY, { enabled: enabled.value, handled: handled.value }).catch(() => {});
+    void echoSystem.kvSetJson(STORAGE_KEY + scope, { enabled: enabled.value, handled: handled.value }).catch(() => {});
   }
 
   function setEnabled(value: boolean) {

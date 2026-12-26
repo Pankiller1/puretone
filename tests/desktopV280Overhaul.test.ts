@@ -40,20 +40,6 @@ describe('MELUNE PC v2.8.0 Flagship Overhaul & Dual-Device Synergy', () => {
     expect(isValidCoverUrl('https://cdn.example.com/bad_1.jpg')).toBe(false);
   });
 
-  it('isolates desktop in-app updater UI from mobile UpdateModal and wires Rust SHA-256 self-update', () => {
-    const appVue = readText('src/App.vue');
-    expect(appVue).toContain('DesktopUpdateModal');
-    expect(appVue).toContain('mountedOverlays.update && desktopMode');
-
-    const desktopModal = readText('src/desktop/components/DesktopUpdateModal.vue');
-    expect(desktopModal).toContain('downloadDesktopUpdate');
-    expect(desktopModal).toContain('installDesktopUpdate');
-    expect(desktopModal).toContain('SHA-256');
-
-    const settingsView = readText('src/desktop/views/DesktopSettingsView.vue');
-    expect(settingsView).toContain('data-settings-open-inapp-updater');
-  });
-
   it('enforces zero-broken-image protections and prevents horizontal shelf right-edge clipping', () => {
     const smartImg = readText('src/desktop/components/DesktopSmartImage.vue');
     expect(smartImg).toContain('referrerpolicy="no-referrer"');

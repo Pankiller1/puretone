@@ -2,7 +2,6 @@ import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import type { SafeAreaInsets } from '@/native/echoSystem';
 import type { PlaylistActionContext, Song, SongArtistRef } from '@/types/music';
-import type { ReleaseUpdateInfo } from '@/services/update/updateService';
 import type { DeviceFormFactor, UiFormFactorOverride } from '@/platform/runtime';
 import { echoSystem } from '@/native/echoSystem';
 
@@ -29,8 +28,6 @@ export const useUiStore = defineStore('ui', () => {
   const commentsSheetSong = ref<Song | null>(null);
   const commentsSheetTab = ref<'details' | 'comments'>('comments');
   const artistPickerCandidates = ref<SongArtistRef[] | null>(null);
-  const updateReleaseInfo = ref<ReleaseUpdateInfo | null>(null);
-  const availableUpdateVersion = ref('');
   const complianceModalOpen = ref(false);
   const complianceAccepted = ref(false);
   /** Detected native device form factor reported by Android LaunchFlags (defaults to 'phone'). */
@@ -45,7 +42,7 @@ export const useUiStore = defineStore('ui', () => {
   /** When true (e.g. playlist batch selection), AppShell smoothly hides MiniPlayer & TabBar for a bottom takeover dock. */
   const batchDockActive = ref(false);
   let batchExitHandler: (() => void) | null = null;
-  /** Incrementing counter to smoothly replay the moonlit brand splash from Settings -> About. */
+  /** Incrementing counter to smoothly replay the moonlit brand splash on launch. */
   const splashReplaySeq = ref(0);
 
   const toastMessage = ref('');
@@ -68,7 +65,6 @@ export const useUiStore = defineStore('ui', () => {
         lyricPosterSong.value ||
         commentsSheetSong.value ||
         artistPickerCandidates.value ||
-        updateReleaseInfo.value ||
         portraitCoverWallOpen.value ||
         complianceModalOpen.value ||
         Boolean(pendingFormFactorConfirm.value),
@@ -282,10 +278,6 @@ export const useUiStore = defineStore('ui', () => {
       artistPickerCandidates.value = null;
       return true;
     }
-    if (updateReleaseInfo.value) {
-      updateReleaseInfo.value = null;
-      return true;
-    }
     if (lyricPosterSong.value) {
       lyricPosterSong.value = null;
       return true;
@@ -359,8 +351,6 @@ export const useUiStore = defineStore('ui', () => {
     commentsSheetSong,
     commentsSheetTab,
     artistPickerCandidates,
-    updateReleaseInfo,
-    availableUpdateVersion,
     complianceModalOpen,
     complianceAccepted,
     detectedFormFactor,

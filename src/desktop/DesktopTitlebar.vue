@@ -121,13 +121,6 @@ onUnmounted(() => {
           <PureToneMark :size="22" class="transition-transform duration-200 group-hover:scale-105" />
           <span class="text-[13.5px] font-bold tracking-tight text-[var(--text-primary)]">{{ t('app.name') }}</span>
         </div>
-        <button
-          type="button"
-          class="px-2 py-0.5 rounded-full border-0 bg-[var(--dt-glass-pill-bg)] hover:bg-[var(--dt-hover-row)] hover:am-accent-text text-[10px] font-semibold text-[var(--text-tertiary)] cursor-pointer transition-colors"
-          :title="t('desktop.settings.catAbout')"
-          data-titlebar-about-pill
-          @click="router.push({ path: '/desktop/settings', query: { cat: 'about' } })"
-        >v2.8</button>
       </div>
 
       <button

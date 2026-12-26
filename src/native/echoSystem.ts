@@ -25,29 +25,9 @@ export interface AppLaunchFlags {
   detectedFormFactor?: DeviceFormFactor;
   detectedFormFactorReason?: string;
   isUltraWide?: boolean;
-  os?: string;
-  arch?: string;
-  nativeArch?: string;
-  isRosetta?: boolean;
 }
 
 export type HapticStyle = 'light' | 'medium' | 'heavy' | 'selection' | 'success';
-
-export interface UpdateDownloadCandidate {
-  url: string;
-  label: string;
-}
-
-export interface UpdateDownloadProgressEvent {
-  downloadedBytes: number;
-  totalBytes: number;
-  percent: number;
-  done: boolean;
-  speedBytesPerSec?: number;
-  cancelled?: boolean;
-  sourceLabel?: string;
-  error?: string;
-}
 
 export interface SnapshotCacheStats {
   usedBytes: number;
@@ -294,18 +274,6 @@ export interface EchoSystemPluginInterface {
   getDeviceRomInfo(): Promise<DeviceRomInfo>;
   openOemBackgroundSettings(): Promise<{ opened: boolean; target?: string }>;
   openExternalUrl(options: { url: string }): Promise<{ opened: boolean }>;
-  downloadAndInstallApk(options: {
-    url?: string;
-    candidates?: UpdateDownloadCandidate[];
-    fileName?: string;
-    expectedSha256?: string;
-    expectedSizeBytes?: number;
-  }): Promise<{
-    started: boolean;
-    needsInstallPermission?: boolean;
-    message?: string;
-  }>;
-  cancelUpdateDownload(): Promise<{ cancelled: boolean }>;
   copyToClipboard(options: { text: string }): Promise<void>;
   isWeChatInstalled(): Promise<{ installed: boolean }>;
   launchKugouWithQr(options: { base64Image: string }): Promise<{
@@ -379,10 +347,6 @@ export interface EchoSystemPluginInterface {
   addListener(eventName: 'openNowPlayingIntent', listener: () => void): Promise<PluginListenerHandle>;
   addListener(eventName: 'openPluginIntent', listener: (ev: { pluginId: string }) => void): Promise<PluginListenerHandle>;
   addListener(eventName: 'deepLink', listener: (ev: { url: string }) => void): Promise<PluginListenerHandle>;
-  addListener(
-    eventName: 'updateDownloadProgress',
-    listener: (ev: UpdateDownloadProgressEvent) => void,
-  ): Promise<PluginListenerHandle>;
   addListener(
     eventName: 'audioDownloadProgress',
     listener: (ev: AudioDownloadProgressEvent) => void,
@@ -988,45 +952,6 @@ export const echoSystem = {
       return true;
     }
     return false;
-  },
-
-  async downloadAndInstallApk(
-    urlOrOptions:
-      | string
-      | {
-          url?: string;
-          candidates?: UpdateDownloadCandidate[];
-          fileName?: string;
-          expectedSha256?: string;
-          expectedSizeBytes?: number;
-        },
-    fileName?: string,
-  ): Promise<{ started: boolean; needsInstallPermission?: boolean; message?: string }> {
-    const opts =
-      typeof urlOrOptions === 'string'
-        ? { url: urlOrOptions, fileName }
-        : urlOrOptions;
-    const primaryUrl = opts.candidates?.[0]?.url || opts.url || '';
-    if (!Capacitor.isNativePlatform()) {
-      if (typeof window !== 'undefined' && primaryUrl) window.open(primaryUrl, '_blank', 'noopener');
-      return { started: false, message: '已在浏览器打开下载链接' };
-    }
-    return EchoSystemNative.downloadAndInstallApk(opts);
-  },
-
-  async cancelUpdateDownload(): Promise<{ cancelled: boolean }> {
-    if (Capacitor.isNativePlatform()) {
-      return EchoSystemNative.cancelUpdateDownload().catch(() => ({ cancelled: false }));
-    }
-    return { cancelled: false };
-  },
-
-  async onUpdateDownloadProgress(cb: (ev: UpdateDownloadProgressEvent) => void): Promise<() => void> {
-    if (Capacitor.isNativePlatform()) {
-      const h = await EchoSystemNative.addListener('updateDownloadProgress', cb);
-      return () => void h.remove();
-    }
-    return () => {};
   },
 
   async copyToClipboard(text: string): Promise<void> {

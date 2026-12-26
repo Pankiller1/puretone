@@ -11,7 +11,6 @@ import iconAdjustments from '@iconify/icons-tabler/adjustments';
 import iconMusic from '@iconify/icons-tabler/music';
 import iconPuzzle from '@iconify/icons-tabler/puzzle';
 import iconDatabase from '@iconify/icons-tabler/database';
-import iconInfoCircle from '@iconify/icons-tabler/info-circle';
 import iconCheck from '@iconify/icons-tabler/check';
 import iconChevronDown from '@iconify/icons-tabler/chevron-down';
 import iconRefresh from '@iconify/icons-tabler/refresh';
@@ -22,7 +21,6 @@ import iconCopy from '@iconify/icons-tabler/copy';
 import iconMinus from '@iconify/icons-tabler/minus';
 import iconPlus from '@iconify/icons-tabler/plus';
 import iconUpload from '@iconify/icons-tabler/upload';
-import iconExternalLink from '@iconify/icons-tabler/external-link';
 import iconShieldCheck from '@iconify/icons-tabler/shield-check';
 import iconSparkles from '@iconify/icons-tabler/sparkles';
 import iconPictureInPicture from '@iconify/icons-tabler/picture-in-picture';
@@ -59,17 +57,8 @@ import {
   parsePureToneBackupJson,
   restoreLocalBackupJson,
 } from '@/services/backup/backupService';
-import {
-  APP_REPO_URL,
-  checkForAppUpdate,
-  FALLBACK_APP_VERSION,
-  getCurrentAppVersion,
-  resolveUpdatePlatform,
-  type ReleaseUpdateInfo,
-} from '@/services/update/updateService';
 import DesktopSegmentedGlider from '../components/DesktopSegmentedGlider.vue';
 import AudioSourcePriorityCard from '@/components/AudioSourcePriorityCard.vue';
-import DesktopAboutBrandCard from '../components/DesktopAboutBrandCard.vue';
 import { getDesktopVisibleInstalledPlugins } from '../desktopPlugins';
 import {
   DEFAULT_DESKTOP_SHORTCUTS,
@@ -84,8 +73,7 @@ type CategoryId =
   | 'playback'
   | 'eq'
   | 'lyrics'
-  | 'storage'
-  | 'about';
+  | 'storage';
 
 const VALID_CATEGORIES = new Set<CategoryId>([
   'appearance',
@@ -94,14 +82,12 @@ const VALID_CATEGORIES = new Set<CategoryId>([
   'eq',
   'lyrics',
   'storage',
-  'about',
 ]);
 
 const LEGACY_CATEGORY_ALIASES: Record<string, CategoryId> = {
   typography: 'appearance',
   shortcuts: 'window',
   engine: 'playback',
-  network: 'about',
 };
 
 const route = useRoute();
@@ -119,7 +105,6 @@ const searchQuery = ref('');
 const deviceMenuOpen = ref(false);
 const importInputRef = ref<HTMLInputElement | null>(null);
 
-const appVersion = ref(FALLBACK_APP_VERSION);
 const audioCacheStats = ref<AudioCacheStats>({
   usedBytes: 0,
   maxBytes: 2048 * 1024 * 1024,
@@ -131,9 +116,6 @@ const snapshotStats = ref<SnapshotCacheStats>({
 });
 const cleaningAudio = ref(false);
 const cleaningSnapshot = ref(false);
-const checkingUpdate = ref(false);
-const updateResult = ref<ReleaseUpdateInfo | null>(null);
-const updateCheckedNotice = ref('');
 
 // Backup Center state
 const exportingBackup = ref(false);
@@ -159,10 +141,9 @@ watch(
   { immediate: true },
 );
 
-onMounted(async () => {
+onMounted(() => {
   void refreshCacheStats();
   void desktop.refreshOutputDevices();
-  appVersion.value = await getCurrentAppVersion().catch(() => FALLBACK_APP_VERSION);
 });
 
 async function refreshCacheStats() {
@@ -174,7 +155,7 @@ async function refreshCacheStats() {
   snapshotStats.value = sc;
 }
 
-// macOS Sequoia / Tahoe consolidated 7 categories
+// macOS Sequoia / Tahoe settings categories
 const categories = computed<
   Array<{ id: CategoryId; label: string; icon: any; gradient: string; keywords: string }>
 >(() => [
@@ -222,14 +203,6 @@ const categories = computed<
     icon: iconDatabase,
     gradient: 'linear-gradient(135deg, #f97316 0%, #d97706 100%)',
     keywords: 'cache folder clean snapshot backup export import restore json paste limit 缓存 上限 清理 备份 导出 导入 还原 粘贴',
-  },
-  {
-    id: 'about',
-    label: t('desktop.settings.catAbout'),
-    icon: iconInfoCircle,
-    gradient: 'linear-gradient(135deg, #3456be 0%, #fa2d48 100%)',
-    keywords:
-      'network update mirror channel stable beta github about brand philosophy author haydenxue xhd2005 melune changelog diagnostics disclaimer 更新 镜像 渠道 关于 弥音 品牌释义 作者 官网 日志 诊断',
   },
 ]);
 
@@ -687,29 +660,6 @@ async function onApplyPastedBackup() {
   await applyBackupRawJson(pasteBackupJson.value);
 }
 
-async function onCheckDesktopUpdate() {
-  if (checkingUpdate.value) return;
-  checkingUpdate.value = true;
-  updateCheckedNotice.value = '';
-  try {
-    const info = await checkForAppUpdate({
-      platform: resolveUpdatePlatform(),
-      currentVersion: appVersion.value,
-      channel: settings.updateChannel,
-      mirrorMode: settings.updateMirrorMode,
-      customMirror: settings.customUpdateMirror,
-    });
-    updateResult.value = info;
-    if (!info) {
-      updateCheckedNotice.value = t('playlist.actionFailed');
-    } else if (!info.hasUpdate) {
-      updateCheckedNotice.value = info.channelEmptyNotice || `v${info.currentVersion} (${t('common.done')})`;
-    }
-  } finally {
-    checkingUpdate.value = false;
-  }
-}
-
 function bandHeightPct(db: number): number {
   return Math.max(4, Math.min(100, ((db + 12) / 24) * 100));
 }
@@ -770,7 +720,7 @@ function bandHeightPct(db: number): number {
         </div>
       </header>
 
-      <!-- Apple macOS Dual-Pane Preferences Layout (Sticky 7-Category Rail + 16px/12px Concentric Cards) -->
+      <!-- Apple macOS Dual-Pane Preferences Layout (Sticky Category Rail + 16px/12px Concentric Cards) -->
       <div class="dt-settings-layout flex gap-5 items-start">
         <aside
           class="dt-settings-rail shrink-0 bg-[var(--dt-glass-card-bg)] border border-[var(--dt-panel-border)] p-1.5 rounded-[16px] z-20"
@@ -2046,141 +1996,6 @@ function bandHeightPct(db: number): number {
                   </div>
                 </div>
               </div>
-            </div>
-          </section>
-
-          <!-- ==================== 7. UPDATES & ABOUT MELUNE ==================== -->
-          <section v-if="shows('about')" class="space-y-4">
-            <!-- Isolated Desktop OTA Updates -->
-            <div class="space-y-2.5">
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div class="dt-settings-outer-label mb-0">{{ t('desktop.settings.catNetwork') }}</div>
-                  <p class="text-[11.5px] text-[var(--text-secondary)] mt-0.5 mb-0 px-1.5">{{ t('desktop.settings.updateIsolatedNote') }}</p>
-                </div>
-                <button
-                  type="button"
-                  class="dt-spring-press h-9 px-4 rounded-full border-0 bg-[var(--accent)] text-[var(--accent-fg)] text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
-                  :disabled="checkingUpdate"
-                  @click="onCheckDesktopUpdate"
-                >
-                  {{ checkingUpdate ? t('desktop.settings.checking') : t('desktop.settings.checkUpdate') }}
-                </button>
-              </div>
-
-              <div
-                v-if="updateResult?.hasUpdate || updateCheckedNotice"
-                class="rounded-[12px] bg-[var(--dt-glass-card-bg)] border border-[var(--dt-panel-border)] p-4 flex flex-wrap items-center justify-between gap-3 text-[12.5px]"
-              >
-                <div v-if="updateResult?.hasUpdate">
-                  <div class="font-semibold text-[var(--text-primary)]">{{ updateResult.title }} (v{{ updateResult.latestVersion }})</div>
-                  <div class="text-[11.5px] text-[var(--text-secondary)] mt-0.5 line-clamp-2">{{ updateResult.releaseNotes }}</div>
-                </div>
-                <div v-else class="text-[var(--text-primary)]">{{ updateCheckedNotice }}</div>
-                <div v-if="updateResult?.hasUpdate" class="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    class="h-8 px-3.5 rounded-full border-0 bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-108 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                    data-settings-open-inapp-updater
-                    @click="ui.updateReleaseInfo = updateResult"
-                  >
-                    <Icon :icon="iconDownload" class="w-3.5 h-3.5" />
-                    <span>应用内更新</span>
-                  </button>
-                  <button
-                    type="button"
-                    class="dt-ghost-btn !h-8 !px-3 !rounded-full !text-[12px]"
-                    @click="echoSystem.openExternalUrl(updateResult.htmlUrl)"
-                  >
-                    <Icon :icon="iconExternalLink" class="w-3.5 h-3.5" />
-                    <span>{{ t('desktop.settings.githubSource') }}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="dt-settings-group">
-                <div class="dt-settings-row">
-                  <div>
-                    <div class="text-[13.5px] font-medium text-[var(--text-primary)]">{{ t('desktop.settings.updateChannel') }}</div>
-                    <div class="text-[11.5px] text-[var(--text-secondary)] mt-0.5">{{ t('desktop.settings.updateChannelSub') }}</div>
-                  </div>
-                  <DesktopSegmentedGlider
-                    :model-value="settings.updateChannel"
-                    :options="[
-                      { id: 'stable', label: t('desktop.settings.channelStable') },
-                      { id: 'beta', label: t('desktop.settings.channelBeta') },
-                    ]"
-                    @update:model-value="(val) => (settings.updateChannel = val as any)"
-                  />
-                </div>
-
-                <div class="dt-settings-row">
-                  <span class="text-[13.5px] font-medium text-[var(--text-primary)]">{{ t('desktop.settings.autoCheck') }}</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    :aria-checked="settings.autoCheckUpdate"
-                    class="dt-switch"
-                    :class="settings.autoCheckUpdate ? 'is-on' : ''"
-                    @click="settings.autoCheckUpdate = !settings.autoCheckUpdate"
-                  >
-                    <span class="dt-switch-thumb" />
-                  </button>
-                </div>
-
-                <div class="dt-settings-row">
-                  <div>
-                    <div class="text-[13.5px] font-medium text-[var(--text-primary)]">{{ t('desktop.settings.mirrorMode') }}</div>
-                    <div class="text-[11.5px] text-[var(--text-secondary)] mt-0.5">{{ t('desktop.settings.mirrorModeSub') }}</div>
-                  </div>
-                  <DesktopSegmentedGlider
-                    :model-value="settings.updateMirrorMode"
-                    :options="[
-                      { id: 'auto', label: t('desktop.settings.mirrorAuto') },
-                      { id: 'direct', label: t('desktop.settings.mirrorDirect') },
-                    ]"
-                    @update:model-value="(val) => (settings.updateMirrorMode = val as any)"
-                  />
-                </div>
-
-                <div class="p-5 space-y-1.5 border-t border-[var(--dt-hairline)]">
-                  <label class="text-[12.5px] font-medium text-[var(--text-primary)]">{{ t('desktop.settings.customMirror') }}</label>
-                  <input
-                    v-model="settings.customUpdateMirror"
-                    type="text"
-                    class="w-full h-9 px-3.5 rounded-[10px] bg-[var(--bg-subtle)] border border-[var(--dt-hairline)] text-[12.5px] text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
-                    :placeholder="t('desktop.settings.customMirrorPlaceholder')"
-                  />
-                </div>
-
-                <div class="dt-settings-row text-[12px] text-[var(--text-secondary)]">
-                  <span>{{ t('app.fullName') }} v{{ appVersion }} · {{ t('desktop.settings.openSourceLine') }}</span>
-                  <div class="flex items-center gap-2">
-                    <button
-                      type="button"
-                      class="dt-ghost-btn !h-7.5 !px-3 !rounded-full !text-[11.5px]"
-                      @click="ui.complianceModalOpen = true"
-                    >
-                      <Icon :icon="iconShieldCheck" class="w-3.5 h-3.5" />
-                      <span>{{ t('desktop.settings.reviewDisclaimer') }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="dt-ghost-btn !h-7.5 !px-3 !rounded-full !text-[11.5px]"
-                      @click="echoSystem.openExternalUrl(APP_REPO_URL)"
-                    >
-                      <Icon :icon="iconExternalLink" class="w-3.5 h-3.5" />
-                      <span>{{ t('desktop.settings.githubSource') }}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- About Brand Philosophy Card -->
-            <div class="space-y-2.5">
-              <div class="dt-settings-outer-label">{{ t('desktop.settings.catAbout') }}</div>
-              <DesktopAboutBrandCard />
             </div>
           </section>
         </div>

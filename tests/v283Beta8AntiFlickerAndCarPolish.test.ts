@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse, compileScript, compileTemplate } from 'vue/compiler-sfc';
 import { shouldShowFormFactorEscapePill } from '@/platform/runtime';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 
 const ROOT = path.resolve(__dirname, '..');
 const readApp = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -83,7 +83,7 @@ describe('v2.8.3-beta.8 — Smart Form-Factor Escape Pill, Android Zero-Flicker 
     expect(kt).toContain('"lynkco"');
   });
 
-  it('3. All 12 settings/source/device foldables migrate to zero-flicker SmoothCollapse with zero scaleY or am-fold', () => {
+  it('3. All settings/source/device foldables migrate to zero-flicker SmoothCollapse with zero scaleY or am-fold', () => {
     const smoothSrc = readApp('src/components/SmoothCollapse.vue');
     expect(smoothSrc).toContain(':css="false"');
     expect(smoothSrc).toContain('el.scrollHeight');
@@ -92,7 +92,7 @@ describe('v2.8.3-beta.8 — Smart Form-Factor Escape Pill, Android Zero-Flicker 
 
     const settingsSrc = readApp('src/components/SettingsTabPanel.vue');
     expect(settingsSrc).not.toContain('name="am-fold"');
-    expect(settingsSrc.match(/<SmoothCollapse\b/g)?.length ?? 0).toBeGreaterThanOrEqual(10);
+    expect(settingsSrc.match(/<SmoothCollapse\b/g)?.length ?? 0).toBeGreaterThanOrEqual(6);
 
     const sourceCardSrc = readApp('src/components/AudioSourcePriorityCard.vue');
     expect(sourceCardSrc).not.toContain('as-fold');
@@ -104,14 +104,9 @@ describe('v2.8.3-beta.8 — Smart Form-Factor Escape Pill, Android Zero-Flicker 
     expect(devicesSrc).toContain('<SmoothCollapse');
   });
 
-  it('4. UpdateModal pre-warms cleanly, wraps in .lg-sheet-slide, and global .lg-sheet-panel/.pt-pane enforce persistent GPU layers', () => {
+  it('4. Global .lg-sheet-panel/.pt-pane enforce persistent GPU layers', () => {
     const appSrc = readApp('src/App.vue');
     expect(appSrc).toContain('shouldShowFormFactorEscapePill');
-    expect(appSrc).toContain('mountedOverlays.update = true;');
-
-    const updateSrc = readApp('src/components/UpdateModal.vue');
-    expect(updateSrc).toContain('class="lg-sheet-slide"');
-    expect(updateSrc).not.toContain('sm:items-center sm:justify-center');
 
     const css = readApp('src/styles/apple-music.css');
     const sheetPanelMatch = css.match(/\.lg-sheet-panel\s*\{[^}]*\}/);
@@ -148,7 +143,6 @@ describe('v2.8.3-beta.8 — Smart Form-Factor Escape Pill, Android Zero-Flicker 
       'src/components/SettingsTabPanel.vue',
       'src/components/AudioSourcePriorityCard.vue',
       'src/components/LoginDevicesSheet.vue',
-      'src/components/UpdateModal.vue',
       'src/car/CarShell.vue',
       'src/App.vue',
     ]) {

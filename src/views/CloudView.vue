@@ -15,7 +15,7 @@ import iconCheck from '@iconify/icons-tabler/check';
 import iconPlaylistAdd from '@iconify/icons-tabler/playlist-add';
 import type { CloudSongItem } from '@/types/music';
 import { kugouApi } from '@/services/kugou/kugouEngine';
-import { formatBytes } from '@/services/update/updateService';
+import { formatBytes } from '@/utils/formatBytes';
 import { hydrateCloudSongCovers } from '@/desktop/desktopCoverHydrator';
 import { useCloudUploadStore } from '@/services/cloud/cloudUploadStore';
 import { useAccountsStore } from '@/stores/accounts';

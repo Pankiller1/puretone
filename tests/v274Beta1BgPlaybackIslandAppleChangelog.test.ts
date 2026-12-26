@@ -6,14 +6,14 @@ import {
   cleanChangelogLineText,
   extractVersionChangelog,
   parseStructuredChangelog,
-} from '@/utils/changelogParser';
+} from './changelogParser';
 import {
   decidePlaybackRecovery,
   MAX_STREAM_RECOVERY_ATTEMPTS,
   START_OF_TRACK_THRESHOLD_MS,
 } from '@/services/playback/playbackRecovery';
 import { shouldCommitEdgeSwipeBack } from '@/composables/useEdgeSwipeBack';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 
 const rootDir = path.resolve(__dirname, '..');
 const read = (rel: string) => fs.readFileSync(path.join(rootDir, rel), 'utf-8');
@@ -34,11 +34,6 @@ describe('MELUNE v2.7.4-beta.1 — 5-Pillar Architecture & Guardrails', () => {
     expect(modal).toContain('contain: layout paint style');
     expect(modal).not.toContain('shadow-2xl');
 
-    const settingsPanel = read('src/components/SettingsTabPanel.vue');
-    expect(settingsPanel).toContain('data-open-compliance-btn');
-    expect(settingsPanel).toContain('@click="openComplianceReview"');
-    expect(settingsPanel).toContain('function openComplianceReview()');
-    expect(settingsPanel).toContain('requestAnimationFrame');
   });
 
   it('Pillar 2: Smart playback recovery auto-skips unplayable start-of-track (< 5s) but preserves mid-song (>= 5s) in-place', () => {
@@ -194,7 +189,6 @@ describe('MELUNE v2.7.4-beta.1 — 5-Pillar Architecture & Guardrails', () => {
     expect(settingsPanel).not.toContain('getLiveIslandStatus');
     expect(settingsPanel).not.toContain('previewDynamicIsland');
     expect(settingsPanel).toContain('data-oem-bg-settings-btn');
-    expect(settingsPanel).toContain('ChangelogCardView');
   });
 
   it('Pillar 5: App Store structured changelog strips file paths & jargon while keeping highlights and categories clear', () => {
@@ -254,8 +248,6 @@ describe('MELUNE v2.7.4-beta.1 — 5-Pillar Architecture & Guardrails', () => {
 
   it('compiles all modified/new Vue SFCs cleanly with zero Chromium 80+ CSS or v-html regressions', () => {
     const sfcs = [
-      'src/components/ChangelogCardView.vue',
-      'src/components/UpdateModal.vue',
       'src/components/SettingsTabPanel.vue',
       'src/components/ComplianceDisclaimerModal.vue',
       'src/layouts/AppShell.vue',

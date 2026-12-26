@@ -4,21 +4,17 @@ import { Icon } from '@iconify/vue';
 import iconActivity from '@iconify/icons-tabler/activity';
 import iconAdjustments from '@iconify/icons-tabler/adjustments';
 import iconAppWindow from '@iconify/icons-tabler/app-window';
-import iconBrandGithub from '@iconify/icons-tabler/brand-github';
 import iconCheck from '@iconify/icons-tabler/check';
 import iconChevronDown from '@iconify/icons-tabler/chevron-down';
 import iconChevronRight from '@iconify/icons-tabler/chevron-right';
 import iconCopy from '@iconify/icons-tabler/copy';
 import iconDatabase from '@iconify/icons-tabler/database';
 import iconDeviceMobile from '@iconify/icons-tabler/device-mobile';
-import iconDownload from '@iconify/icons-tabler/download';
 import iconEye from '@iconify/icons-tabler/eye';
 import iconFileExport from '@iconify/icons-tabler/file-export';
 import iconFileImport from '@iconify/icons-tabler/file-import';
-import iconFileText from '@iconify/icons-tabler/file-text';
 import iconFolder from '@iconify/icons-tabler/folder';
 import iconHeadphones from '@iconify/icons-tabler/headphones';
-import iconInfoCircle from '@iconify/icons-tabler/info-circle';
 import iconLanguage from '@iconify/icons-tabler/language';
 import iconLockOpen from '@iconify/icons-tabler/lock-open';
 import iconMessageQuote from '@iconify/icons-tabler/blockquote';
@@ -29,7 +25,6 @@ import iconSparkles from '@iconify/icons-tabler/sparkles';
 import iconSun from '@iconify/icons-tabler/sun';
 import iconTrash from '@iconify/icons-tabler/trash';
 import iconWaveSine from '@iconify/icons-tabler/wave-sine';
-import iconWorld from '@iconify/icons-tabler/world';
 import {
   useSettingsStore,
   type AccentThemeMode,
@@ -43,8 +38,6 @@ import {
   type LiquidGlassPreset,
   type LyricFontSize,
   type LyricRenderMode,
-  type UpdateChannel,
-  type UpdateMirrorMode,
 } from '@/stores/settings';
 import { useStatsStore } from '@/stores/stats';
 import { usePluginsStore } from '@/stores/plugins';
@@ -57,19 +50,8 @@ import {
 } from '@/native/echoSystem';
 import { echoPlayer, type PlaybackDiagnosticsReport } from '@/native/echoPlayer';
 import { exportLocalBackupJson, restoreLocalBackupJson } from '@/services/backup/backupService';
-import {
-  APP_AUTHOR,
-  APP_REPO_URL,
-  checkForAppUpdate,
-  FALLBACK_APP_VERSION,
-  getCurrentAppVersion,
-} from '@/services/update/updateService';
-import { extractVersionChangelog } from '@/utils/changelogParser';
-import changelogMd from '../../CHANGELOG.md?raw';
-import PureToneMark from './PureToneMark.vue';
 import SegmentedControl from './SegmentedControl.vue';
 import AudioSourcePriorityCard from './AudioSourcePriorityCard.vue';
-import ChangelogCardView from './ChangelogCardView.vue';
 import SmoothCollapse from './SmoothCollapse.vue';
 import { getSongEffectLabel } from '@/constants/songEffects';
 
@@ -94,10 +76,6 @@ const showBgDiagPanel = ref(false);
 const bgDiagLoading = ref(false);
 const bgDiagReport = ref<PlaybackDiagnosticsReport | null>(null);
 const showBackupPanel = ref(false);
-const showUpdateRoutePanel = ref(false);
-const showUpdateMorePanel = ref(false);
-const showCurrentChangelog = ref(false);
-const showPhilosophy = ref(false);
 
 const importJsonText = ref('');
 const importingBackup = ref(false);
@@ -112,8 +90,6 @@ const clearingCache = ref(false);
 const snapshotUsedBytes = ref(0);
 const snapshotPlaylistCount = ref(0);
 const clearingSnapshots = ref(false);
-const checkingUpdate = ref(false);
-const appVersion = ref(FALLBACK_APP_VERSION);
 
 function formatStorageSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 MB';
@@ -273,16 +249,6 @@ const effectiveLandscapeDefaultMode = computed<LandscapeStageMode>({
   },
 });
 
-const mirrorOptions = computed<Array<{ id: UpdateMirrorMode; label: string }>>(() => [
-  { id: 'auto', label: t('update.channelAuto') },
-  { id: 'direct', label: t('update.channelDirect') },
-]);
-
-const releaseChannelOptions = computed<Array<{ id: UpdateChannel; label: string }>>(() => [
-  { id: 'stable', label: t('update.releaseStable') },
-  { id: 'beta', label: t('update.releaseBeta') },
-]);
-
 const desktopLyricsColorOptions = computed<Array<{ id: DesktopLyricsColorPreset; label: string }>>(() => [
   { id: 'dynamic', label: t('settings.desktopLyricsColorDynamic') },
   { id: 'white', label: t('settings.desktopLyricsColorWhite') },
@@ -316,7 +282,6 @@ const desktopLyricsStyleOptions = computed<Array<{ id: DesktopLyricsStyle; label
   { id: 'clean', label: t('settings.desktopLyricsStyleClean') },
 ]);
 
-const currentChangelogBody = computed(() => extractVersionChangelog(changelogMd, appVersion.value));
 
 function selectAppearance(mode: AppearanceMode) {
   if (settings.appearance === mode) return;
@@ -365,13 +330,12 @@ async function handleClearBgDiagnostics() {
 }
 
 async function refreshDeviceStats() {
-  const [perm, overlayPerm, batteryOk, cache, snapStats, ver, rom] = await Promise.all([
+  const [perm, overlayPerm, batteryOk, cache, snapStats, rom] = await Promise.all([
     echoSystem.checkNotificationPermission(),
     echoSystem.checkLockScreenOverlayPermission(),
     echoSystem.isIgnoringBatteryOptimizations(),
     echoPlayer.getAudioCacheStats(),
     echoSystem.getSnapshotCacheStats(),
-    getCurrentAppVersion(),
     echoSystem.getDeviceRomInfo(),
   ]);
   notifGranted.value = perm.granted;
@@ -381,7 +345,6 @@ async function refreshDeviceStats() {
   cacheMaxBytes.value = cache.maxBytes;
   snapshotUsedBytes.value = snapStats.usedBytes;
   snapshotPlaylistCount.value = snapStats.playlistCount;
-  appVersion.value = ver;
   romInfo.value = rom;
 }
 
@@ -506,14 +469,6 @@ async function handleOpenOemBgSettings() {
   }
 }
 
-function openComplianceReview() {
-  echoSystem.haptic('light');
-  // Defer opening by 1 frame so tap feedback settles before opacity-only dialog mounts (zero WebView flicker)
-  requestAnimationFrame(() => {
-    ui.complianceModalOpen = true;
-  });
-}
-
 async function handleSelectCacheLimit(mb: AudioCacheLimitMb) {
   echoSystem.haptic('selection');
   settings.audioCacheMaxMb = mb;
@@ -576,75 +531,6 @@ async function handleRestoreBackup() {
   } finally {
     importingBackup.value = false;
   }
-}
-
-async function handleCheckUpdate() {
-  if (checkingUpdate.value) return;
-  echoSystem.haptic('light');
-  checkingUpdate.value = true;
-  try {
-    const res = await checkForAppUpdate({
-      silent: false,
-      currentVersion: appVersion.value,
-      mirrorMode: settings.updateMirrorMode,
-      customMirror: settings.customUpdateMirror,
-      channel: settings.updateChannel,
-    });
-    if (res && res.hasUpdate) {
-      ui.availableUpdateVersion = res.latestVersion;
-      ui.updateReleaseInfo = res;
-    } else {
-      ui.availableUpdateVersion = '';
-      if (res?.channelEmptyNotice) {
-        ui.showToast(res.channelEmptyNotice, 3800);
-      } else {
-        const via = res?.checkedVia ? ` (${res.checkedVia})` : '';
-        ui.showToast(`${t('settings.upToDate', { ver: appVersion.value })}${via}`);
-      }
-    }
-  } catch (e: any) {
-    ui.showToast(e?.message || 'Update check failed', 3200);
-  } finally {
-    checkingUpdate.value = false;
-  }
-}
-
-async function openGithubRepo() {
-  echoSystem.haptic('light');
-  await echoSystem.openExternalUrl(APP_REPO_URL);
-}
-
-async function openAuthorProfile() {
-  echoSystem.haptic('light');
-  await echoSystem.openExternalUrl(`https://github.com/${APP_AUTHOR}`);
-}
-
-async function openExternalLink(url: string) {
-  echoSystem.haptic('light');
-  await echoSystem.openExternalUrl(url);
-}
-
-async function handleCopyDiagnostics() {
-  echoSystem.haptic('light');
-  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown';
-  const playbackDiag = await echoPlayer.getPlaybackDiagnostics().catch(() => null);
-  const infoLines = [
-    `App: MELUNE v${appVersion.value}`,
-    `Channel: ${settings.updateChannel} (${settings.updateMirrorMode})`,
-    `Theme: ${settings.appearance} / ${settings.accentMode} / Glass=${settings.liquidGlassPreset}`,
-    `KeepScreenOn: ${settings.keepScreenOnMode}`,
-    `Quality: ${settings.quality} / EQ: ${settings.eqPreset}`,
-    `DesktopLyrics: enabled=${settings.desktopLyricsEnabled}, perm=${lockScreenPermGranted.value}, style=${settings.desktopLyricsStyle}, inApp=${settings.desktopLyricsShowInApp}`,
-    `Device: rom=${romInfo.value?.rom || 'unknown'}, sdk=${romInfo.value?.sdkInt || '?'}, batteryUnrestricted=${batteryUnrestricted.value}`,
-    `Plugins: ${plugins.installed.filter((p) => p.enabled).length}/${plugins.installed.length} enabled`,
-    `AudioCache: ${cacheUsedLabel.value} / ${cacheLimitLabel.value}`,
-    `UA: ${ua}`,
-  ];
-  if (playbackDiag?.formattedText) {
-    infoLines.push('', playbackDiag.formattedText);
-  }
-  await echoSystem.copyToClipboard(infoLines.join('\n'));
-  ui.showToast(t('about.diagnosticsCopied'));
 }
 </script>
 
@@ -1523,338 +1409,6 @@ async function handleCopyDiagnostics() {
       </div>
     </div>
   </section>
-
-  <!-- Group 4: 更新与关于 (Version Hero Card, Auto-Check, Channels & Folded About) -->
-  <section class="space-y-2.5" data-settings-update>
-    <div class="st-group-head">
-      <span class="st-group-dot st-tone-amber">
-        <Icon :icon="iconDownload" class="w-3.5 h-3.5" />
-      </span>
-      <span class="st-group-title">{{ t('settings.groupUpdate') }}</span>
-    </div>
-
-    <div class="st-card divide-y divide-[var(--hairline)]">
-      <!-- Hero Version Row -->
-      <div class="px-4 py-3.5 space-y-2.5">
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <PureToneMark :size="40" class="rounded-[12px] shadow-xs shrink-0" />
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
-                <span class="text-[15px] font-bold text-[var(--text-primary)] tabular-nums truncate">
-                  MELUNE v{{ appVersion }}
-                </span>
-                <span class="px-2 py-0.5 rounded-full bg-[var(--bg-subtle)] text-[10px] font-semibold text-[var(--text-secondary)] shrink-0">
-                  {{ settings.updateChannel === 'beta' ? t('update.releaseBetaShort') : t('update.releaseStable') }}
-                </span>
-                <span v-if="ui.availableUpdateVersion" class="w-2 h-2 rounded-full bg-[#ff3b30] shrink-0" />
-              </div>
-              <div class="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
-                {{
-                  ui.availableUpdateVersion
-                    ? t('settings.updateStatusNew', { ver: ui.availableUpdateVersion })
-                    : t('settings.updateStatusLatest')
-                }}
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            class="h-8.5 px-3.5 rounded-full text-[12px] font-semibold border-0 inline-flex items-center gap-1.5 am-tap shrink-0"
-            :class="ui.availableUpdateVersion ? 'am-accent-bg text-[var(--accent-fg)] shadow-xs' : 'bg-[var(--bg-subtle)] text-[var(--text-primary)]'"
-            :disabled="checkingUpdate"
-            @click="handleCheckUpdate"
-          >
-            <Icon :icon="checkingUpdate ? iconRefresh : iconDownload" class="w-3.5 h-3.5 shrink-0" :class="{ 'animate-spin': checkingUpdate }" />
-            <span>
-              {{
-                checkingUpdate
-                  ? t('about.checking')
-                  : ui.availableUpdateVersion
-                    ? t('update.newBadge', { ver: ui.availableUpdateVersion })
-                    : t('about.checkUpdate')
-              }}
-            </span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          class="w-full h-8.5 px-3 rounded-xl bg-[var(--bg-subtle)] border-0 flex items-center justify-between gap-2 text-[12px] font-semibold text-[var(--text-primary)] am-row-press"
-          data-current-changelog-toggle
-          @click="echoSystem.haptic('selection'); showCurrentChangelog = !showCurrentChangelog"
-        >
-          <span class="inline-flex items-center gap-1.5 min-w-0 truncate">
-            <Icon :icon="iconFileText" class="w-3.5 h-3.5 am-accent-text shrink-0" />
-            <span class="truncate">{{ showCurrentChangelog ? t('update.hideCurrentChangelog') : t('update.viewCurrentChangelog') }}</span>
-          </span>
-          <Icon :icon="iconChevronDown" class="w-3.5 h-3.5 shrink-0 transition-transform opacity-70" :class="{ 'rotate-180': showCurrentChangelog }" />
-        </button>
-
-        <SmoothCollapse :open="showCurrentChangelog">
-          <div
-            class="rounded-2xl bg-[var(--bg-subtle)] p-2.5 max-h-72 overflow-y-auto"
-            data-current-changelog-body
-          >
-            <ChangelogCardView :markdown="currentChangelogBody || `v${appVersion}`" compact />
-          </div>
-        </SmoothCollapse>
-      </div>
-
-      <!-- Auto-check Update Toggle -->
-      <label class="px-4 py-3 flex items-center justify-between gap-3 cursor-pointer">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <span class="st-badge st-tone-blue">
-            <Icon :icon="iconRefresh" class="w-4 h-4" />
-          </span>
-          <div class="min-w-0">
-            <div class="text-[14px] font-medium text-[var(--text-primary)] leading-snug">{{ t('settings.autoCheckUpdate') }}</div>
-            <div class="text-[11px] text-[var(--text-secondary)] leading-snug truncate mt-0.5">{{ t('settings.autoCheckUpdateSub') }}</div>
-          </div>
-        </div>
-        <input v-model="settings.autoCheckUpdate" type="checkbox" class="ios-switch shrink-0" />
-      </label>
-
-      <!-- Collapsible Channel / Mirror -->
-      <div data-update-channel-fold>
-        <button
-          type="button"
-          class="w-full px-4 py-3 bg-transparent border-0 flex items-center justify-between gap-2.5 text-left am-row-press"
-          @click="echoSystem.haptic('selection'); showUpdateRoutePanel = !showUpdateRoutePanel"
-        >
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span class="st-badge st-tone-amber">
-              <Icon :icon="iconWorld" class="w-4 h-4" />
-            </span>
-            <span class="text-[14px] font-medium text-[var(--text-primary)] truncate">{{ t('update.channel') }}</span>
-          </div>
-          <div class="flex items-center gap-1 text-[12px] text-[var(--text-secondary)] shrink-0">
-            <span>
-              {{ settings.updateChannel === 'beta' ? t('update.releaseBetaShort') : t('update.releaseStable') }} ·
-              {{ settings.updateMirrorMode === 'direct' ? t('update.channelDirect') : t('update.channelAuto') }}
-            </span>
-            <Icon :icon="iconChevronDown" class="w-3.5 h-3.5 transition-transform opacity-70" :class="{ 'rotate-180': showUpdateRoutePanel }" />
-          </div>
-        </button>
-
-        <SmoothCollapse :open="showUpdateRoutePanel">
-          <div class="px-4 pb-3.5 pt-0.5 space-y-2.5">
-            <div class="space-y-1.5">
-              <div class="text-[11.5px] font-medium text-[var(--text-secondary)]">{{ t('update.releaseChannelLabel') }}</div>
-              <SegmentedControl v-model="settings.updateChannel" :options="releaseChannelOptions" />
-              <p class="text-[11px] text-[var(--text-tertiary)] leading-relaxed m-0">
-                {{ settings.updateChannel === 'beta' ? t('update.releaseBetaHint') : t('update.releaseStableHint') }}
-              </p>
-            </div>
-            <div class="space-y-1.5 pt-1">
-              <div class="text-[11.5px] font-medium text-[var(--text-secondary)]">{{ t('update.routeLabel') }}</div>
-              <SegmentedControl v-model="settings.updateMirrorMode" :options="mirrorOptions" />
-            </div>
-            <input
-              v-model.trim="settings.customUpdateMirror"
-              type="url"
-              inputmode="url"
-              :placeholder="t('update.customMirrorPlaceholder')"
-              class="w-full h-9 px-3 rounded-xl bg-[var(--bg-subtle)] text-[12.5px] text-[var(--text-primary)] border-0 outline-none"
-            />
-            <p class="text-[11px] text-[var(--text-tertiary)] leading-relaxed m-0">{{ t('update.customMirrorHint') }}</p>
-          </div>
-        </SmoothCollapse>
-      </div>
-
-      <!-- Folded About / Brand / Author / Diagnostics Row -->
-      <div>
-        <button
-          type="button"
-          class="w-full px-4 py-3 bg-transparent border-0 flex items-center justify-between gap-2.5 text-left am-row-press"
-          @click="echoSystem.haptic('selection'); showUpdateMorePanel = !showUpdateMorePanel"
-        >
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span class="st-badge st-tone-slate">
-              <Icon :icon="iconInfoCircle" class="w-4 h-4" />
-            </span>
-            <span class="text-[14px] font-medium text-[var(--text-primary)] truncate">{{ t('settings.moreAboutEntryTitle') }}</span>
-          </div>
-          <div class="flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)] shrink-0">
-            <span>{{ t('settings.groupAbout') }}</span>
-            <Icon :icon="iconChevronDown" class="w-3.5 h-3.5 transition-transform opacity-70" :class="{ 'rotate-180': showUpdateMorePanel }" />
-          </div>
-        </button>
-
-        <SmoothCollapse :open="showUpdateMorePanel">
-          <div class="px-4 pb-4 pt-1 space-y-3" data-settings-about>
-            <!-- Compact Brand Card -->
-            <div class="ml-about-hero relative rounded-[20px] px-4 py-3.5 overflow-hidden" data-brand-philosophy>
-              <div class="ml-about-glow pointer-events-none absolute -top-12 -right-10 w-44 h-44 rounded-full" />
-              <div class="relative z-10">
-                <div class="flex items-center gap-3">
-                  <PureToneMark :size="44" class="shadow-md rounded-[12px] shrink-0" />
-                  <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-2">
-                      <span class="text-[16px] font-bold tracking-[0.04em] ml-about-title truncate">{{ t('app.fullName') }}</span>
-                      <span class="px-2 py-0.5 rounded-full ml-about-meta-pill text-[10px] font-semibold tabular-nums shrink-0">
-                        v{{ appVersion }} · GPL-3.0
-                      </span>
-                    </div>
-                    <p class="m-0 mt-0.5 text-[11.5px] ml-about-copy truncate">{{ t('app.slogan') }}</p>
-                  </div>
-                </div>
-
-                <div class="mt-3 pt-2.5 ml-about-divider flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    class="flex items-center gap-1.5 bg-transparent border-0 p-0 text-[12px] font-semibold ml-about-title am-tap min-w-0"
-                    @click="echoSystem.haptic('selection'); showPhilosophy = !showPhilosophy"
-                  >
-                    <span class="truncate">{{ t('about.philosophyToggle') }}</span>
-                    <Icon :icon="iconChevronDown" class="w-3.5 h-3.5 shrink-0 transition-transform duration-200 opacity-75" :class="{ 'rotate-180': showPhilosophy }" />
-                  </button>
-                  <button
-                    type="button"
-                    class="h-7 px-2.5 rounded-full ml-about-secondary-btn text-[11px] font-semibold inline-flex items-center gap-1 am-tap shrink-0"
-                    @click="ui.replaySplash()"
-                  >
-                    <Icon :icon="iconSparkles" class="w-3 h-3 shrink-0" />
-                    <span>{{ t('about.replaySplash') }}</span>
-                  </button>
-                </div>
-
-                <SmoothCollapse :open="showPhilosophy">
-                  <div class="mt-2.5 pt-2.5 ml-about-divider space-y-2">
-                    <p class="m-0 flex items-start gap-2">
-                      <span class="ml-about-char w-[18px] h-[18px] rounded-[5px] text-[10px] font-bold inline-flex items-center justify-center shrink-0 mt-[2px]">
-                        {{ t('about.miChar') }}
-                      </span>
-                      <span class="text-[12px] leading-relaxed ml-about-copy">{{ t('about.miDesc') }}</span>
-                    </p>
-                    <p class="m-0 flex items-start gap-2">
-                      <span class="ml-about-char w-[18px] h-[18px] rounded-[5px] text-[10px] font-bold inline-flex items-center justify-center shrink-0 mt-[2px]">
-                        {{ t('about.yinChar') }}
-                      </span>
-                      <span class="text-[12px] leading-relaxed ml-about-copy">{{ t('about.yinDesc') }}</span>
-                    </p>
-                    <p class="m-0 pt-0.5 text-[11.5px] font-semibold ml-about-title">{{ t('about.closing') }}</p>
-                  </div>
-                </SmoothCollapse>
-              </div>
-            </div>
-
-            <!-- Author & Links Card -->
-            <div class="rounded-[20px] bg-[var(--bg-subtle)] p-3.5 space-y-2.5" data-about-author-card>
-              <div class="flex items-center gap-2.5">
-                <span class="w-9 h-9 rounded-xl am-accent-bg text-[var(--accent-fg)] text-[12px] font-extrabold flex items-center justify-center shrink-0">
-                  HX
-                </span>
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="text-[14px] font-bold text-[var(--text-primary)]">{{ t('about.authorTitle') }}</span>
-                    <span class="px-1.5 py-0.5 rounded-full bg-[var(--bg-card)] text-[10.5px] font-mono text-[var(--text-secondary)]">
-                      @{{ APP_AUTHOR }}
-                    </span>
-                  </div>
-                  <p class="m-0 text-[11px] text-[var(--text-secondary)] truncate">{{ t('about.authorShortBio') }}</p>
-                </div>
-              </div>
-              <div class="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  class="h-8 px-2 rounded-xl bg-[var(--bg-card)] border-0 inline-flex items-center justify-center gap-1 text-[11px] font-semibold text-[var(--text-primary)] am-tap truncate"
-                  @click="openExternalLink('https://melune.eu.cc')"
-                >
-                  <Icon :icon="iconWorld" class="w-3.5 h-3.5 am-accent-text shrink-0" />
-                  <span class="truncate">{{ t('about.websiteLabel') }}</span>
-                </button>
-                <button
-                  type="button"
-                  class="h-8 px-2 rounded-xl bg-[var(--bg-card)] border-0 inline-flex items-center justify-center gap-1 text-[11px] font-semibold text-[var(--text-primary)] am-tap truncate"
-                  @click="openAuthorProfile"
-                >
-                  <Icon :icon="iconBrandGithub" class="w-3.5 h-3.5 shrink-0" />
-                  <span class="truncate">GitHub</span>
-                </button>
-                <button
-                  type="button"
-                  class="h-8 px-2 rounded-xl bg-[var(--bg-card)] border-0 inline-flex items-center justify-center gap-1 text-[11px] font-semibold text-[var(--text-primary)] am-tap truncate"
-                  @click="openExternalLink('https://github.com/HaydenXue/melune-plugins')"
-                >
-                  <Icon :icon="iconSparkles" class="w-3.5 h-3.5 am-accent-text shrink-0" />
-                  <span class="truncate">{{ t('about.pluginRepoLabel') }}</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Tasteful Non-Intrusive GitHub Star Support Card (zero popups!) -->
-            <button
-              type="button"
-              class="w-full px-3.5 py-3 rounded-[18px] bg-[var(--bg-subtle)] border border-[var(--hairline)] flex items-center justify-between gap-3 text-left am-tap"
-              data-about-github-star-cta
-              @click="openGithubRepo"
-            >
-              <div class="flex items-center gap-2.5 min-w-0">
-                <span class="w-8 h-8 rounded-[10px] bg-[#f59e0b]/14 text-[#d97706] inline-flex items-center justify-center shrink-0 text-[15px]">
-                  ★
-                </span>
-                <div class="min-w-0">
-                  <div class="text-[13px] font-bold text-[var(--text-primary)] truncate">
-                    喜欢弥音？去 GitHub 点颗 Star 支持开源
-                  </div>
-                  <div class="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
-                    完全免费无广告，你的 Star 是持续迭代的最大动力
-                  </div>
-                </div>
-              </div>
-              <span class="px-2.5 h-7 rounded-full am-accent-bg text-[var(--accent-fg)] text-[11.5px] font-semibold inline-flex items-center shrink-0">
-                去点亮 ↗
-              </span>
-            </button>
-
-            <!-- Repo / Compliance / Copy Diagnostics -->
-            <div class="rounded-[20px] bg-[var(--bg-subtle)] overflow-hidden divide-y divide-[var(--hairline)]">
-              <button
-                type="button"
-                class="w-full px-3.5 py-2.5 bg-transparent border-0 flex items-center justify-between gap-2 text-left am-tap"
-                @click="openGithubRepo"
-              >
-                <span class="flex items-center gap-2 min-w-0 text-[13px] font-medium text-[var(--text-primary)] truncate">
-                  <Icon :icon="iconBrandGithub" class="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
-                  <span class="truncate">{{ t('about.repoTitle') }}</span>
-                </span>
-                <span class="text-[11.5px] text-[var(--text-tertiary)] font-mono shrink-0">HaydenXue/puretone · ★ Star ↗</span>
-              </button>
-              <button
-                type="button"
-                class="w-full px-3.5 py-2.5 bg-transparent border-0 flex items-center justify-between gap-2 text-left transition-colors active:bg-[var(--bg-subtle)]"
-                data-open-compliance-btn
-                @click="openComplianceReview"
-              >
-                <span class="flex items-center gap-2 min-w-0 text-[13px] font-medium text-[var(--text-primary)] truncate">
-                  <Icon :icon="iconShieldCheck" class="w-4 h-4 am-accent-text shrink-0" />
-                  <span class="truncate">{{ t('about.disclaimerShort') }}</span>
-                </span>
-                <span class="text-[11.5px] text-[var(--text-tertiary)] shrink-0">{{ t('common.view') }}</span>
-              </button>
-              <button
-                type="button"
-                class="w-full px-3.5 py-2.5 bg-transparent border-0 flex items-center justify-between gap-2 text-left am-tap"
-                data-copy-diagnostics-btn
-                @click="handleCopyDiagnostics"
-              >
-                <span class="flex items-center gap-2 min-w-0 text-[13px] font-medium text-[var(--text-primary)] truncate">
-                  <Icon :icon="iconCopy" class="w-4 h-4 am-accent-text shrink-0" />
-                  <span class="truncate">{{ t('about.copyDiagnostics') }}</span>
-                </span>
-                <span class="text-[11.5px] text-[var(--text-tertiary)] shrink-0">v{{ appVersion }}</span>
-              </button>
-            </div>
-
-            <p class="text-[11px] text-[var(--text-tertiary)] leading-relaxed text-center m-0 pt-0.5">
-              {{ t('about.thanks') }}
-            </p>
-          </div>
-        </SmoothCollapse>
-      </div>
-    </div>
-  </section>
 </template>
 
 <style scoped>
@@ -2146,36 +1700,5 @@ async function handleCopyDiagnostics() {
   border-radius: 999px;
   background: linear-gradient(135deg, rgba(28, 39, 86, 0.88) 0%, rgba(88, 36, 108, 0.86) 100%);
   flex-shrink: 0;
-}
-
-.ml-about-hero {
-  background: var(--ml-about-bg);
-  border: 1px solid var(--ml-about-border);
-}
-.ml-about-glow {
-  background: var(--ml-about-glow);
-}
-.ml-about-title {
-  color: var(--ml-about-title);
-}
-.ml-about-meta-pill {
-  background: var(--ml-about-meta-bg);
-  color: var(--ml-about-meta-fg);
-}
-.ml-about-secondary-btn {
-  background: var(--ml-about-btn-bg);
-  border: 1px solid var(--ml-about-btn-border);
-  color: var(--ml-about-btn-fg);
-}
-.ml-about-divider {
-  border-top: 1px solid var(--ml-about-divider);
-}
-.ml-about-char {
-  background: var(--ml-about-char-bg);
-  border: 1px solid var(--ml-about-char-border);
-  color: var(--ml-about-char-fg);
-}
-.ml-about-copy {
-  color: var(--ml-about-copy);
 }
 </style>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { compareSemver } from '@/services/update/updateService';
+import { compareSemver } from '@/utils/appVersion';
 
 const rootDir = resolve(__dirname, '..');
 const readText = (relPath: string) => readFileSync(resolve(rootDir, relPath), 'utf8');

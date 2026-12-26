@@ -6,7 +6,7 @@ import { echoPlayer } from '@/native/echoPlayer';
 import { isDesktopRuntime } from '@/platform/runtime';
 import { isPluginDesktopCompatible } from '@/desktop/desktopPlugins';
 import { echoSystem } from '@/native/echoSystem';
-import { compareSemver, FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { compareSemver, FALLBACK_APP_VERSION } from '@/utils/appVersion';
 import { useAccountsStore } from './accounts';
 import { usePlayerStore } from './player';
 import { usePlaylistsStore } from './playlists';
@@ -970,7 +970,7 @@ export const usePluginsStore = defineStore('plugins', () => {
 
   /**
    * Silent independent OTA index check when opening the Plugins tab:
-   * Refreshes cached registries if stale (>= 15 min), completely independent of App APK updates.
+   * Refreshes cached registries if stale (>= 15 min).
    */
   async function syncRegistriesIfStale(ttlMs = DEFAULT_STALE_TTL_MS): Promise<boolean> {
     if (!hasDefaultRegistry.value && !defaultRegistryDismissed.value) {

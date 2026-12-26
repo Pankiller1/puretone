@@ -7,7 +7,7 @@ import { usePluginsStore } from '@/stores/plugins';
 import { computeUtf8Sha256Hex, validatePluginManifest } from '@/services/plugins/registryClient';
 import { pluginRuntime } from '@/services/plugins/pluginRuntime';
 import { computeCoverFlowCanvasCard } from '@/utils/heroMorph';
-import { extractVersionChangelog } from '@/utils/changelogParser';
+import { extractVersionChangelog } from './changelogParser';
 import { zhCN, zhTW, enUS } from '@/i18n/messages';
 import {
   computeVisibleWatchHoneycombCells,
@@ -463,12 +463,6 @@ describe('v2.7.0-beta.4 Release Deliverables & Regressions', () => {
     const settingsPanel = read('src/components/SettingsTabPanel.vue');
     expect(settingsPanel).toContain('data-desktop-lyrics-card');
     expect(settingsPanel).toContain('data-desktop-lyrics-controls');
-    expect(settingsPanel).toContain('data-settings-update');
-    expect(settingsPanel).toContain('data-settings-about');
-    expect(settingsPanel).toContain('data-about-author-card');
-    expect(settingsPanel).toContain('data-copy-diagnostics-btn');
-    expect(settingsPanel).toContain('data-current-changelog-toggle');
-    expect(settingsPanel).toContain('melune.eu.cc');
     expect(settingsPanel).not.toContain(':global(.dark)');
     expect(settingsPanel).not.toContain('color-mix(');
     expect(settingsPanel).not.toContain('oklch(');

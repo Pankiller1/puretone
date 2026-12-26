@@ -8,7 +8,7 @@ import {
   DEFAULT_LIQUID_GLASS_PRESET,
 } from '@/utils/liquidGlassTheme';
 import { useStatsStore } from '@/stores/stats';
-import { compareSemver, FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { compareSemver, FALLBACK_APP_VERSION } from '@/utils/appVersion';
 
 const ROOT = process.cwd();
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');

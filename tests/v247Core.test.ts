@@ -10,7 +10,7 @@ import {
   replaceKugouEmoticons,
 } from '@/utils/commentFormat';
 import { zhCN, zhTW, enUS } from '@/i18n/messages';
-import { FALLBACK_APP_VERSION } from '@/services/update/updateService';
+import { FALLBACK_APP_VERSION } from '@/utils/appVersion';
 
 describe('v2.4.7 Monotonic Lyric Clock & Flicker-Free Sweep', () => {
   it('prevents backward 250ms IPC jitter while allowing genuine seeks', () => {

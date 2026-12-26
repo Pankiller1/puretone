@@ -44,13 +44,11 @@ import {
   type CarUiScaleMode,
 } from '@/stores/settings';
 import { useUiStore } from '@/stores/ui';
-import { checkForAppUpdate, getCurrentAppVersion } from '@/services/update/updateService';
 import { loadFullPlaylistWithSnapshot } from '@/services/playback/fullTrackLoader';
 import { useProgressiveRenderLimit } from '@/composables/useProgressiveRenderLimit';
 import { echoSystem } from '@/native/echoSystem';
 import type { UiFormFactorOverride } from '@/platform/runtime';
 import PureToneMark from '@/components/PureToneMark.vue';
-import MeluneBrandAboutCard from '@/components/MeluneBrandAboutCard.vue';
 import './car-cockpit.css';
 
 type CarTabId = 'discover' | 'lyrics' | 'favorites' | 'playlists' | 'fm' | 'cloud' | 'local' | 'search' | 'settings';
@@ -183,7 +181,6 @@ const carUiScaleChoices: Array<{ id: CarUiScaleMode; label: string }> = [
 
 const carViewportWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1280);
 const carViewportHeight = ref(typeof window !== 'undefined' ? window.innerHeight : 720);
-const carCheckingUpdate = ref(false);
 const carBatteryIgnored = ref(true);
 
 function syncCarViewport() {
@@ -229,36 +226,6 @@ async function openCarBatteryKeepAlive() {
   echoSystem.haptic('selection');
   await echoSystem.openBatteryOptimizationSettings();
   setTimeout(() => void refreshCarBatteryStatus(), 1200);
-}
-
-async function checkCarUpdateNow() {
-  if (carCheckingUpdate.value) return;
-  carCheckingUpdate.value = true;
-  echoSystem.haptic('selection');
-  try {
-    const curVer = await getCurrentAppVersion();
-    const res = await checkForAppUpdate({
-      silent: false,
-      currentVersion: curVer,
-      mirrorMode: settings.updateMirrorMode,
-      customMirror: settings.customUpdateMirror,
-      channel: settings.updateChannel,
-    });
-    if (res?.hasUpdate) {
-      ui.availableUpdateVersion = res.latestVersion;
-      ui.updateReleaseInfo = res;
-    } else {
-      ui.showToast(
-        settings.updateChannel === 'beta'
-          ? `当前已是最新测试版（v${curVer}）`
-          : `当前已是最新正式版（v${curVer}）`,
-      );
-    }
-  } catch (e) {
-    ui.showToast(`检查更新失败：${(e as Error)?.message || '请检查车机网络连接'}`, 3200);
-  } finally {
-    carCheckingUpdate.value = false;
-  }
 }
 
 const carAccentChoices: Array<{ id: AccentThemeMode; label: string; swatch: string }> = [
@@ -1957,7 +1924,7 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- SETTINGS (Complete Cockpit Preferences + Official Brand & Author Card) -->
+        <!-- SETTINGS (Complete Cockpit Preferences) -->
         <div v-else-if="activeTab === 'settings'" key="settings" class="pb-6 pr-1 space-y-4" data-car-settings-page>
           <div class="divide-y divide-[var(--car-hairline)]">
             <div class="py-3.5 flex items-center justify-between gap-4">
@@ -2113,40 +2080,6 @@ onUnmounted(() => {
               />
             </div>
 
-            <div class="py-3.5 space-y-2" data-car-update-channel-setting>
-              <div class="text-[16px] font-bold">应用更新通道</div>
-              <div class="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  class="car-action-chip"
-                  :class="{ 'is-accent': settings.updateChannel === 'stable' }"
-                  data-car-update-channel="stable"
-                  @click="settings.updateChannel = 'stable'; ui.showToast('已切换为稳定版更新通道')"
-                >
-                  稳定版通道
-                </button>
-                <button
-                  type="button"
-                  class="car-action-chip"
-                  :class="{ 'is-accent': settings.updateChannel === 'beta' }"
-                  data-car-update-channel="beta"
-                  @click="settings.updateChannel = 'beta'; ui.showToast('已切换为抢先测试版通道')"
-                >
-                  抢先测试版通道
-                </button>
-                <button
-                  type="button"
-                  class="car-action-chip"
-                  data-car-check-update-btn
-                  :disabled="carCheckingUpdate"
-                  @click="checkCarUpdateNow"
-                >
-                  <Icon :icon="iconRefresh" class="w-4 h-4" :class="{ 'animate-spin': carCheckingUpdate }" />
-                  <span>{{ carCheckingUpdate ? '检查中…' : '立即检查更新' }}</span>
-                </button>
-              </div>
-            </div>
-
             <div class="py-3.5 space-y-2">
               <div class="text-[16px] font-bold">设备界面形态</div>
               <div class="flex flex-wrap gap-2">
@@ -2163,8 +2096,6 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
-
-          <MeluneBrandAboutCard variant="car" />
         </div>
         </Transition>
       </div>
